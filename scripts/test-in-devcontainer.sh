@@ -43,12 +43,9 @@ fi
 WORKSPACE="/tmp/devcontainer-smoke-test"
 rm -rf "${WORKSPACE}"
 mkdir -p "${WORKSPACE}"
-# Matches the generated devcontainer's runArgs --name (customerNameNormalized.projectNameNormalized).
-CONTAINER_NAME="cbs.devcontainer-smoke-test"
 
 cleanup() {
   docker rm -f "$(docker ps -aqf "label=devcontainer.local_folder=${WORKSPACE}")" >/dev/null 2>&1 || true
-  docker rm -f "${CONTAINER_NAME}" >/dev/null 2>&1 || true
   rm -rf "${WORKSPACE}"
 }
 trap cleanup EXIT

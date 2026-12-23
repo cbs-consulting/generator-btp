@@ -1,9 +1,10 @@
 {
   "devDependencies": [
     "eslint@10",
-    "typescript-eslint",
-    "eslint-config-prettier",
-    "@cbs-consulting/tools",
-    "@ui5/linter"
-  ]
+    "@eslint/js@10",
+    "eslint-config-prettier@10",
+    "@cbs-consulting/tools@1",
+    "@ui5/linter@1"
+  ],
+  "typescriptDevDependencies": ["typescript-eslint@8"]
 }

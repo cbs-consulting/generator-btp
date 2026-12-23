@@ -1,8 +1,9 @@
 {
   "name": "<%= customerName %> - <%= projectName %>",
   "image": "<%= baseImage %>",
+  // The id is different for each folder, so two clones can be open at the same time
   "runArgs": [
-    "--name=<%= customerNameNormalized %>.<%= projectNameNormalized %>"
+    "--name=<%= customerNameNormalized %>.<%= projectNameNormalized %>.${devcontainerId}"
   ],
   "features": {
     "ghcr.io/devcontainers/features/node:2": {},
@@ -29,7 +30,7 @@
             "command": "npx",
             "args": [
               "-y",
-              "@cap-js/mcp-server"
+              "@cap-js/mcp-server@0.1"
             ],
             "env": {},
             "type": "stdio"
@@ -38,7 +39,7 @@
             "command": "npx",
             "args": [
               "-y",
-              "@ui5/mcp-server"
+              "@ui5/mcp-server@0.3"
             ],
             "env": {},
             "type": "stdio"
@@ -47,7 +48,7 @@
             "command": "npx",
             "args": [
               "-y",
-              "@sap-ux/fiori-mcp-server@latest",
+              "@sap-ux/fiori-mcp-server@1",
               "fiori-mcp"
             ],
             "env": {},
