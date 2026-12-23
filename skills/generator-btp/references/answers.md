@@ -60,6 +60,7 @@ Asks nothing.
 ## Branch policy keys
 
 Read only when `useBestPractices` is `false`. The defaults are the recommended values.
+`setup-azure-devops` uses `azure-pipelines.yml` instead when the project only has that file.
 
 | Key                      | Type    | Default                      |
 | ------------------------ | ------- | ---------------------------- |
@@ -77,4 +78,4 @@ Read only when `useBestPractices` is `false`. The defaults are the recommended v
 | `devAllowRebase`         | boolean | `false`                      |
 | `devAllowNoFastForward`  | boolean | `false`                      |
 | `pipelineName`           | string  | the normalized project name  |
-| `pipelineYamlPath`       | string  | `azure-pipelines.yml`        |
+| `pipelineYamlPath`       | string  | `azure-pipelines.yaml`       |
