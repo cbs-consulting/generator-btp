@@ -12,6 +12,7 @@ import {
   sortPackageJson,
 } from "../../utils/jsonFile.js";
 import { spawnSyncOrThrow } from "../../utils/spawn.js";
+import { checkCdsDkVersion } from "../../utils/cdsDk.js";
 import { normalizeName } from "../../utils/naming.js";
 import { presetFor, registerPresetOption } from "../../utils/presets.js";
 import {
@@ -229,6 +230,8 @@ export default class extends Generator {
       );
     }
 
+    checkCdsDkVersion(this);
+
     this.log(chalk.bold("\n🚀 Initializing CAP project..."));
     spawnSyncOrThrow(
       this,
@@ -248,8 +251,10 @@ export default class extends Generator {
 
     // 1) Copy CAP-specific templates
     copyTemplateTree(this, join(__dirname, "templates"), this.answers, {
+      // The git aliases create Azure DevOps pull requests with the Azure CLI.
       skip: (fileName) =>
-        fileName === "azure-pipelines.yaml" && !this.answers.useAzureDevOps,
+        ["azure-pipelines.yaml", "_.gitconfig.aliases"].includes(fileName) &&
+        !this.answers.useAzureDevOps,
     });
 
     // 2) Copy devcontainer files from the devcontainer generator
@@ -276,6 +281,9 @@ export default class extends Generator {
     const addPkg = readJsonC(srcPkgPath, {});
     const mergedPkg = mergewith({}, destPkg, addPkg, mergeArray);
     mergedPkg.name = this.answers.projectNameNormalized;
+    if (!this.answers.useAzureDevOps) {
+      delete mergedPkg.scripts["git-config"];
+    }
     this.fs.writeJSON(destPkgPath, sortPackageJson(mergedPkg));
 
     // tsconfig.json

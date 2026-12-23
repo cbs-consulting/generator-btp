@@ -8,6 +8,31 @@ version and the date. The tests fail while the version in `package.json` has
 no entry here, and the Release workflow publishes the entry as the GitHub
 release notes.
 
+## Unreleased
+
+- The production build of a new TypeScript CAP project contains the service
+  handlers again. Recent `@sap/cds-dk` versions create a `tsconfig.json` with
+  `noEmit`, so `npm run build` succeeded without them and the deployed app had
+  no custom logic. The generator now adds a `tsconfig.cdsbuild.json`. To fix an
+  existing project, copy that file from a new one.
+- HDI auto-undeploy is off unless an MTA extension turns it on, which only
+  `dev.mtaext` and `test.mtaext` do. In production, removing an entity no longer
+  drops its table and data.
+- `npm run create-ownHDI` names the container after your Cloud Foundry user and
+  refuses the name of the shared database, which it used by default before. It
+  waits until the container is ready instead of for five seconds.
+- The pre-commit hook formats and lints only the staged files, and is also set
+  up when a cloned project is installed with npm 12.
+- `npm run upgrade-deps` skips updates that other packages do not support yet,
+  such as TypeScript 7.
+- The CAP generator installs fixed major versions of all packages. It stops if
+  the global `@sap/cds-dk` is older than version 10 and warns if it is newer.
+- The generated `.gitignore` covers `.env` files and no longer `.github/`.
+- The git aliases are only added with Azure DevOps, and `git close-ticket` can
+  push a branch that is not on the remote yet.
+- `npm run coverage-report` opens the report, and Vitest no longer warns about
+  its config file, which is now `vitest.config.mjs`.
+
 ## 1.6.0 - 2026-11-26
 
 - Includes the changes of 1.5.0, which was not published to npm.

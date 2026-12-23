@@ -9,3 +9,4 @@ parameters:
     maxOldSpaceSize: 536
     instanceMinCount: 1
     instanceMaxCount: 1
+    autoUndeploy: true

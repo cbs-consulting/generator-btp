@@ -1,19 +1,19 @@
 {
-  "dependencies": ["@sap/cds"],
+  "dependencies": ["@sap/cds@10"],
   "devDependencies": [
-    "@cbs-consulting/tools",
-    "prettier",
-    "prettier-plugin-organize-imports",
-    "@prettier/plugin-xml",
-    "simple-git-hooks",
-    "lint-staged",
+    "@cbs-consulting/tools@1",
+    "prettier@3",
+    "prettier-plugin-organize-imports@4",
+    "@prettier/plugin-xml@3",
+    "simple-git-hooks@2",
+    "lint-staged@17",
     "eslint@10",
     "@sap/eslint-plugin-cds@4",
     "typescript@6",
-    "typescript-eslint",
-    "eslint-config-prettier",
-    "vitest",
-    "@vitest/coverage-v8",
-    "npm-check-updates"
+    "typescript-eslint@8",
+    "eslint-config-prettier@10",
+    "vitest@5",
+    "@vitest/coverage-v8@5",
+    "npm-check-updates@23"
   ]
 }
