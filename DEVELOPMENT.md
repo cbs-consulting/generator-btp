@@ -29,6 +29,8 @@ This guide explains how to develop and test the cbs Best Practice Generator.
 │   │   │   ├── eslint.config.mjs
 │   │   │   ├── prettier.config.mjs
 │   │   │   ├── vitest.config.ts
+│   │   │   ├── scripts/
+│   │   │   │   └── create-own-hdi-container.sh
 │   │   │   ├── mta.yaml
 │   │   │   ├── azure-pipelines.yaml
 │   │   │   ├── mta-ext/
@@ -83,7 +85,9 @@ This guide explains how to develop and test the cbs Best Practice Generator.
 │   └── __tests__/
 ├── scripts/
 │   ├── generate-sample.mjs               # Headless scaffolder for the devcontainer smoke test
-│   └── test-in-devcontainer.sh           # Boots the generated devcontainer & runs first commit
+│   ├── test-in-devcontainer.sh           # Boots the generated devcontainer & runs first commit
+│   └── is-newer-version.mjs              # Version check of the Release workflow
+├── __tests__/                            # Changelog, plugin manifest and release checks
 ├── package.json
 ├── README.md
 ├── DEVELOPMENT.md
@@ -398,16 +402,21 @@ Releases are made by hand with the "Release" workflow in the Actions tab
    rename "Unreleased" to `<version> - <date>`. The tests fail while the
    version in `package.json` has no entry, so neither the pull request nor
    the release can go through without one.
-3. After merging to `main`, run the Release workflow on `main` and approve
-   the run when GitHub asks for it. The job runs in the `npm` environment,
-   which only allows `main` and needs a maintainer's approval. It releases
-   the tip of `main`, runs lint and tests, requires a version higher than
-   the latest one on npm, stages it on npm with a provenance statement, and
-   publishes the GitHub release `v<version>` with the changelog entry as
-   notes. Its "dry run" option only runs the checks.
-4. A staged version goes live, and becomes `@latest`, when a maintainer
-   approves it with two-factor authentication: on npmjs.com under the
-   package's staged versions, or with `npm stage approve <stage-id>`.
+3. After merging to `main`, run the Release workflow on `main`. It runs lint
+   and tests, then asks for a maintainer's approval: the publishing job runs in
+   the `npm` environment, which only allows `main`. That job releases the tip
+   of `main`, requires a version higher than the latest one on npm, and stages
+   it on npm with a provenance statement. The "dry run" option only runs the
+   checks.
+4. Approve the staged version with two-factor authentication, on npmjs.com
+   under the package's staged versions or with `npm stage approve <stage-id>`.
+   It goes live and becomes `@latest`.
+5. Run the Release workflow again and approve it. It publishes the GitHub
+   release `v<version>`, with the changelog entry as notes, for the commit npm
+   was built from, even if `main` has moved on.
+
+A version with a suffix, such as `1.7.0-beta.1`, is a pre-release: npm gets it
+under the tag `next` and the GitHub release is marked as a pre-release.
 
 npm accepts the upload because the workflow is registered as the package's
 trusted publisher on npmjs.com (Trusted publishing: GitHub Actions,

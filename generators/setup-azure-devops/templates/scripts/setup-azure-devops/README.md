@@ -119,7 +119,7 @@ All configuration is done through the `azure-devops.env` file:
 
 | Variable                            | Description                               | Default                  |
 | ----------------------------------- | ----------------------------------------- | ------------------------ |
-| `REPO_NAME`                         | Repository name                           | Generated project's name |
+| `REPO_NAME`                         | Repository name                           | Name in the repo URL     |
 | `MAIN_BRANCH`                       | Name of production branch                 | `main`                   |
 | `DEV_BRANCH`                        | Name of development branch                | `development`            |
 | `SET_DEVELOPMENT_BRANCH_AS_DEFAULT` | Set dev branch as default in Azure DevOps | `true`                   |

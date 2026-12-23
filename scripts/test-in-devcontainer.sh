@@ -6,7 +6,7 @@
 #   scaffold a sample project  ->  devcontainer up  ->  git commit (in container)
 #
 # The commit fires simple-git-hooks' pre-commit (`npx lint-staged && npm test`),
-# so prettier, eslint and the ts-jest/cds.test suite all run against the real
+# so prettier, eslint and the Vitest/cds.test suite all run against the real
 # image + features (debian base, node, cap-dev-stack, typescript, ...). A clean
 # commit (exit 0) means the generated configs actually work in the container —
 # not just in this repo's environment.

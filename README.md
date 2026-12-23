@@ -94,13 +94,15 @@ then adds:
 my-cap-project/
 ├── .devcontainer/devcontainer.json
 ├── .vscode/settings.json
-├── app/  db/  srv/                # from cds init
+├── app/  db/  srv/                # from cds init, plus a sample service
+├── test/                          # sample test
 ├── mta-ext/{dev,test,prod}.mtaext
-├── scripts/setup-azure-devops/    # if Azure DevOps is used
+├── scripts/                       # personal HDI container script
+│   └── setup-azure-devops/        # if Azure DevOps is used
 ├── .gitconfig.aliases  .gitattributes  .gitignore  .npmrc
 ├── azure-pipelines.yaml           # if Azure DevOps is used
 ├── eslint.config.mjs  prettier.config.mjs
-├── mta.yaml  package.json  tsconfig.json
+├── mta.yaml  package.json  tsconfig.json  vitest.config.ts
 ```
 
 The generated project gets these npm scripts:
@@ -109,7 +111,7 @@ The generated project gets these npm scripts:
 | ---------------------------------------------------- | ---------------------------------------------------------- |
 | `npm start`                                          | Serve the CAP app (`cds-serve`)                            |
 | `npm run watch` / `hybrid`                           | `cds watch`, locally or with the `hybrid` profile          |
-| `npm test`                                           | Tests, added by the `test` feature of `cds init`           |
+| `npm test`                                           | Run the tests with Vitest and report coverage              |
 | `npm run lint` / `lint-fix` / `lint-quiet`           | ESLint, with fixes, or errors only                         |
 | `npm run format`                                     | Prettier                                                   |
 | `npm run build`                                      | Production CAP build                                       |
@@ -247,20 +249,20 @@ The generator is published to npm as
 following [semantic versioning](https://semver.org).
 [`CHANGELOG.md`](CHANGELOG.md) lists what changed in each release.
 
-Releases are made by the "Release" workflow in the Actions tab. It releases
-the tip of `main`, runs in the `npm` environment, and starts only after a
-maintainer approves the run. It then
+Releases are made by the "Release" workflow in the Actions tab, which is run
+twice for each release. The first run releases the tip of `main`:
 
 1. runs the lint checks and tests,
-2. requires a higher version in `package.json` than the latest one on npm,
-3. stages it on npm, with a provenance statement that ties the package to
-   this repository and commit, and
-4. publishes that commit as the GitHub release `v<version>`, with the
-   version's entry in `CHANGELOG.md` as the release notes.
+2. waits for a maintainer to approve the run (the `npm` environment),
+3. requires a higher version in `package.json` than the latest one on npm, and
+4. stages it on npm, with a provenance statement that ties the package to
+   this repository and commit.
 
 A staged version goes live, and becomes `@latest`, when a maintainer approves
-it with two-factor authentication. [DEVELOPMENT.md](DEVELOPMENT.md#publishing)
-describes the steps.
+it with two-factor authentication. The second run then publishes the commit
+npm was built from as the GitHub release `v<version>`, with the version's entry
+in `CHANGELOG.md` as the release notes.
+[DEVELOPMENT.md](DEVELOPMENT.md#publishing) describes the steps.
 
 ## 🛠️ Contributing
 
