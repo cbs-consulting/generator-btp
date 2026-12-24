@@ -42,9 +42,8 @@ agree on the approach.
 
 ## Commit messages
 
-Use [Conventional Commits](https://www.conventionalcommits.org/), for example
-`feat: add UI5 lint config` or `fix(cap): keep existing mta.yaml`. Keep each
-pull request to one topic; it is squashed into a single commit when merged.
+Commit messages are free-form; describe what changed and why. The changelog,
+not the commit history, is what users read. Keep each pull request to one topic.
 
 ## License
 

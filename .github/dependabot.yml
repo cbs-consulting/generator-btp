@@ -4,6 +4,10 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    # Minor and patch updates merge on their own, so wait a week after a release in case
+    # it is broken or compromised. Security updates do not wait.
+    cooldown:
+      default-days: 7
     groups:
       npm-minor-and-patch:
         update-types: [minor, patch]
@@ -12,6 +16,10 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    # Minor and patch updates merge on their own, so wait a week after a release in case
+    # it is broken or compromised. Security updates do not wait.
+    cooldown:
+      default-days: 7
     groups:
       actions-minor-and-patch:
         update-types: [minor, patch]
@@ -20,6 +28,10 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    # Minor and patch updates merge on their own, so wait a week after a release in case
+    # it is broken or compromised. Security updates do not wait.
+    cooldown:
+      default-days: 7
     groups:
       devcontainers-minor-and-patch:
         update-types: [minor, patch]

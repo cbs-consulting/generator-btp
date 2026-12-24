@@ -2,13 +2,9 @@
 
 ## Supported Versions
 
-Only the latest minor release of `@cbs-consulting/generator-btp` receives
-security fixes. Upgrade to it before you report a problem.
-
-| Version | Supported |
-| ------- | --------- |
-| 1.5.x   | Yes       |
-| < 1.5   | No        |
+Only the latest minor release of `@cbs-consulting/generator-btp`, the one
+[npm](https://www.npmjs.com/package/@cbs-consulting/generator-btp) serves as
+`latest`, receives security fixes. Upgrade to it before you report a problem.
 
 ## Reporting a Vulnerability
 

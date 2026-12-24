@@ -1,14 +1,21 @@
 name: Release
-# Stages the tip of main on npm and publishes it as a GitHub release. Started by hand from
-# the Actions tab on main. The job runs in the "npm" environment, which only allows main and
-# waits for a maintainer's approval before it starts. The npm version goes live only when a
-# maintainer approves it with 2FA: on npmjs.com (the package's staged versions) or with
-# `npm stage approve <stage-id>`.
+# Stages the tip of main on npm, and publishes the GitHub release once that version is live.
+# Started by hand from the Actions tab on main, twice per release:
+#
+# 1. The first run lints and tests, then waits for a maintainer's approval (the "npm"
+#    environment, which only allows main) and stages the version on npm. The version goes
+#    live only when a maintainer approves it with 2FA: on npmjs.com (the package's staged
+#    versions) or with `npm stage approve <stage-id>`.
+# 2. The second run, after that approval, publishes the GitHub release for the commit npm
+#    has, even if main has moved on since.
 #
 # npm accepts the upload because this workflow is registered as the package's trusted
 # publisher on npmjs.com (package settings -> Trusted publishing: GitHub Actions,
 # organization cbs-consulting, repository generator-btp, workflow release.yml, environment
 # npm, permission "stage publish"), so no npm token is stored here.
+#
+# Only the "release" job can publish. It installs no dependencies, so no third-party code
+# besides the pinned actions and npm runs with those rights.
 #
 # The workflow can be run again; whatever was already done is skipped. A version that is
 # staged but not yet approved does not count as done, so approve or reject it first.
@@ -20,12 +27,11 @@ on:
         type: boolean
         default: false
 permissions:
-  contents: write # the GitHub release
-  id-token: write # npm trusted publishing and provenance
+  contents: read
 jobs:
-  release:
+  verify:
+    name: Lint and test
     runs-on: ubuntu-latest
-    environment: npm
     steps:
       # The environment also limits this to main; this check keeps it that way if the
       # environment's branch rule is ever loosened.
@@ -34,73 +40,105 @@ jobs:
         run: |
           echo "::error::Releases run from main only. Start the workflow on main."
           exit 1
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
-          registry-url: https://registry.npmjs.org
-      - run: npm install -g npm@11 # staged publishing needs npm 11.15.0 or newer
+          package-manager-cache: false
       - run: npm ci
       - run: npm run lint
       - run: npm test
-      - name: Check that this commit may be released
+  release:
+    name: Release
+    needs: verify
+    runs-on: ubuntu-latest
+    environment: npm
+    permissions:
+      contents: write # the GitHub release
+      id-token: write # npm trusted publishing and provenance
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0 # the commit npm was built from may be behind main
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          registry-url: https://registry.npmjs.org
+          package-manager-cache: false
+      # Staged publishing needs npm 11.15.0 or newer. Dependabot does not update this pin.
+      - run: npm install -g --ignore-scripts npm@11.21.3
+      - name: Check what there is to release
         id: check
         run: |
           SHA=$(git rev-parse HEAD)
           NAME=$(node -p "require('./package.json').name")
           VERSION=$(node -p "require('./package.json').version")
-          echo "sha=$SHA" >> "$GITHUB_OUTPUT"
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           echo "Candidate: $SHA ($NAME $VERSION)"
-          newer() { node -e 'const [a, b] = process.argv.slice(1).map((v) => v.split(".").map(Number)); process.exit((a[0] - b[0] || a[1] - b[1] || a[2] - b[2]) > 0 ? 0 : 1)' "$1" "$2"; }
-          DONE=0
+          TAGGED=$(git ls-remote --tags origin "refs/tags/v$VERSION^{}" "refs/tags/v$VERSION" | tail -1 | cut -f1)
 
-          # npm: every release needs its own, higher version
-          if PUBLISHED=$(npm view "$NAME@$VERSION" gitHead 2>/dev/null) && [ -n "$(npm view "$NAME@$VERSION" version 2>/dev/null)" ]; then
-            if [ "$PUBLISHED" != "$SHA" ]; then
+          # A version with a suffix, such as 1.7.0-beta.1, is a pre-release. npm publishes
+          # it under the tag "next", so that @latest stays on the last release.
+          case "${VERSION%%+*}" in
+            *-*) echo "prerelease=true" >> "$GITHUB_OUTPUT"; echo "npm_tag=next" >> "$GITHUB_OUTPUT" ;;
+            *) echo "npm_tag=latest" >> "$GITHUB_OUTPUT" ;;
+          esac
+
+          if [ -n "$(npm view "$NAME@$VERSION" version 2>/dev/null)" ]; then
+            # npm has this version; only the GitHub release can still be missing
+            PUBLISHED=$(npm view "$NAME@$VERSION" gitHead)
+            if [ "$TAGGED" = "$SHA" ] && [ "$PUBLISHED" = "$SHA" ]; then
+              echo "::notice::$VERSION is already released from this commit; nothing to do."
+              echo "skip=true" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            if [ "$PUBLISHED" != "$SHA" ] && { [ -n "$TAGGED" ] || ! git merge-base --is-ancestor "$PUBLISHED" "$SHA"; }; then
               echo "::error::$NAME $VERSION is already on npm, built from ${PUBLISHED:-another commit}. Raise the version in package.json."
               exit 1
             fi
-            echo "$VERSION is already on npm from this commit."
-            echo "npm_done=true" >> "$GITHUB_OUTPUT"; DONE=$((DONE + 1))
-          else
-            LATEST=$(npm view "$NAME" version 2>/dev/null || true)
-            if [ -n "$LATEST" ] && ! newer "$VERSION" "$LATEST"; then
-              echo "::error::package.json says $VERSION, and the latest version on npm is $LATEST. Raise the version before releasing."
+            if [ -n "$TAGGED" ] && [ "$TAGGED" != "$PUBLISHED" ]; then
+              echo "::error::The tag v$VERSION already exists and points at a different commit ($TAGGED)."
               exit 1
             fi
-            echo "npm: ${LATEST:-(not published yet)} -> $VERSION"
+            echo "$VERSION is on npm, built from $PUBLISHED."
+            echo "npm_done=true" >> "$GITHUB_OUTPUT"
+            echo "sha=$PUBLISHED" >> "$GITHUB_OUTPUT"
+            exit 0
           fi
 
-          # GitHub release
-          TAGGED=$(git ls-remote --tags origin "refs/tags/v$VERSION^{}" "refs/tags/v$VERSION" | tail -1 | cut -f1)
+          # A new release needs its own, higher version
           if [ -n "$TAGGED" ] && [ "$TAGGED" != "$SHA" ]; then
             echo "::error::The tag v$VERSION already exists and points at a different commit ($TAGGED)."
             exit 1
           fi
-          if [ -n "$TAGGED" ]; then echo "tag_exists=true" >> "$GITHUB_OUTPUT"; DONE=$((DONE + 1)); fi
-
-          if [ "$DONE" = 2 ]; then
-            echo "::notice::$VERSION is already released from this commit; nothing to do."
-            echo "skip=true" >> "$GITHUB_OUTPUT"
+          LATEST=$(npm view "$NAME" version 2>/dev/null || true)
+          if [ -n "$LATEST" ] && ! node scripts/is-newer-version.mjs "$VERSION" "$LATEST"; then
+            echo "::error::package.json says $VERSION, and the latest version on npm is $LATEST. Raise the version before releasing."
+            exit 1
           fi
+          echo "npm: ${LATEST:-(not published yet)} -> $VERSION"
       - name: Stage on npm
         if: ${{ !inputs.dry_run && steps.check.outputs.skip != 'true' && steps.check.outputs.npm_done != 'true' }}
+        env:
+          NPM_TAG: ${{ steps.check.outputs.npm_tag }}
+          VERSION: ${{ steps.check.outputs.version }}
         run: |
-          npm stage publish --provenance
-          echo "::notice::Version ${{ steps.check.outputs.version }} is staged on npm. It goes live when a maintainer approves it: npmjs.com -> the package -> staged versions, or npm stage approve <stage-id>."
+          npm stage publish --provenance --tag "$NPM_TAG"
+          echo "::notice::Version $VERSION is staged on npm. Approve it (npmjs.com -> the package -> staged versions, or npm stage approve <stage-id>), then run this workflow again to publish the GitHub release."
       - name: Publish the GitHub release
-        if: ${{ !inputs.dry_run && steps.check.outputs.skip != 'true' && steps.check.outputs.tag_exists != 'true' }}
+        if: ${{ !inputs.dry_run && steps.check.outputs.npm_done == 'true' }}
         env:
           GH_TOKEN: ${{ github.token }}
           SHA: ${{ steps.check.outputs.sha }}
           VERSION: ${{ steps.check.outputs.version }}
+          PRERELEASE: ${{ steps.check.outputs.prerelease == 'true' }}
         run: |
           # The notes are the version's entry in CHANGELOG.md; npm test made sure it exists
-          awk -v v="$VERSION" '$1 == "##" { if (found) exit; found = ($2 == v); next } found' CHANGELOG.md > "$RUNNER_TEMP/notes.md"
-          gh release create "v$VERSION" --target "$SHA" --title "v$VERSION" --notes-file "$RUNNER_TEMP/notes.md"
+          git show "$SHA:CHANGELOG.md" | awk -v v="$VERSION" '$1 == "##" { if (found) exit; found = ($2 == v); next } found' > "$RUNNER_TEMP/notes.md"
+          gh release create "v$VERSION" --target "$SHA" --title "v$VERSION" --notes-file "$RUNNER_TEMP/notes.md" --prerelease="$PRERELEASE"
       - name: Dry run summary
         if: ${{ inputs.dry_run && steps.check.outputs.skip != 'true' }}
-        run: echo "::notice::Dry run passed. Version ${{ steps.check.outputs.version }} could be released; nothing was changed."
+        run: echo "::notice::Dry run passed for version ${{ steps.check.outputs.version }}; nothing was changed."
