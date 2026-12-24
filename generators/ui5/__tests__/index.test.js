@@ -1,4 +1,5 @@
-import { dirname, join } from "node:path";
+import { spawnSync } from "node:child_process";
+import { basename, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import assert from "yeoman-assert";
 import * as helpers from "yeoman-test";
@@ -6,6 +7,26 @@ import fs from "node:fs";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
+
+// Writes files, given as { "app/x/ui5.yaml": "text" or an object for JSON }.
+function writeFiles(dir, files) {
+  for (const [name, content] of Object.entries(files)) {
+    const file = join(dir, name);
+    fs.mkdirSync(dirname(file), { recursive: true });
+    fs.writeFileSync(
+      file,
+      typeof content === "string" ? content : JSON.stringify(content, null, 2),
+    );
+  }
+}
+
+const UI5_YAML = `specVersion: "4.0"\nmetadata:\n  name: my.app\ntype: application\n`;
+
+function loggedText(runResult) {
+  return runResult.env.adapter.log.mock.calls
+    .map((call) => (call.arguments ?? call).join(" "))
+    .join("\n");
+}
 
 describe("generator-btp:ui5", () => {
   describe("with existing UI5 apps", () => {
@@ -258,8 +279,9 @@ describe("generator-btp:ui5", () => {
       expect(installCall).toContain("--save-dev");
       expect(installCall).toContain("--save-exact");
       expect(installCall).toContain("eslint@10");
-      expect(installCall).toContain("typescript-eslint");
-      expect(installCall).toContain("@ui5/linter");
+      expect(installCall).toContain("@eslint/js@10");
+      expect(installCall).toContain("typescript-eslint@8");
+      expect(installCall).toContain("@ui5/linter@1");
     });
   });
 
@@ -291,6 +313,12 @@ describe("generator-btp:ui5", () => {
 
     it("should detect no UI5 apps", () => {
       expect(runResult.generator._detectedUi5Apps.length).toBe(0);
+    });
+
+    it("should not report success", () => {
+      const logged = loggedText(runResult);
+      expect(logged).toContain("No UI5 apps found");
+      expect(logged).not.toContain("best practices applied");
     });
   });
 
@@ -392,6 +420,276 @@ describe("generator-btp:ui5", () => {
       expect(tsContent.compilerOptions).toBeDefined();
       expect(tsContent.compilerOptions.rootDirs).toContain("./webapp");
       expect(tsContent.compilerOptions.rootDirs).toContain("../../@cds-models");
+    });
+  });
+
+  describe("with a JavaScript app", () => {
+    let runResult;
+    const npmCalls = [];
+
+    beforeAll(async () => {
+      runResult = await helpers
+        .run(join(__dirname, "../index.js"))
+        .withOptions({ skipInstall: false })
+        .inTmpDir((dir) => {
+          writeFiles(dir, {
+            "app/js/ui5.yaml": UI5_YAML,
+            "app/js/package.json": { name: "js" },
+            "app/js/webapp/Component.js": "",
+            // Earlier versions of the generator wrote this into every app.
+            "app/js-again/ui5.yaml": UI5_YAML,
+            "app/js-again/package.json": { name: "js-again" },
+            "app/js-again/webapp/Component.js": "",
+            "app/js-again/tsconfig.json": { compilerOptions: {} },
+          });
+        })
+        .withSpawnMock((_method, command, args) => {
+          if (command === "npm") {
+            npmCalls.push(args);
+          }
+        });
+    });
+
+    afterAll(() => runResult?.restore());
+
+    it.each(["js", "js-again"])("uses the JavaScript rules in %s", (app) => {
+      assert.fileContent(
+        `app/${app}/eslint.config.mjs`,
+        "@cbs-consulting/tools/eslint/ui5/js/eslint.config.mjs",
+      );
+    });
+
+    it("does not create a tsconfig.json", () => {
+      assert.noFile("app/js/tsconfig.json");
+    });
+
+    it("does not install TypeScript packages", () => {
+      expect(npmCalls).toHaveLength(2);
+      expect(npmCalls.flat().join(" ")).not.toContain("typescript");
+    });
+  });
+
+  describe("with different TypeScript versions", () => {
+    let runResult;
+    const installs = {};
+
+    beforeAll(async () => {
+      const app = (name, typescript) => ({
+        [`app/${name}/ui5.yaml`]: UI5_YAML,
+        [`app/${name}/webapp/Component.ts`]: "",
+        [`app/${name}/package.json`]: {
+          name,
+          devDependencies: typescript ? { typescript } : {},
+        },
+      });
+      runResult = await helpers
+        .run(join(__dirname, "../index.js"))
+        .withOptions({ skipInstall: false })
+        .inTmpDir((dir) => {
+          writeFiles(dir, {
+            ...app("none"),
+            ...app("five", "^5.9.0"),
+            ...app("six", "6.0.3"),
+            ...app("seven", "^7.1.0"),
+            ...app("latest", "latest"),
+            ...app("open", ">=5"),
+          });
+        })
+        .withSpawnMock((_method, command, args, options) => {
+          if (command === "npm") {
+            installs[basename(options.cwd)] = args;
+          }
+        });
+    });
+
+    afterAll(() => runResult?.restore());
+
+    it.each(["none", "seven", "latest", "open"])(
+      "installs TypeScript 6 in app %s",
+      (app) => {
+        expect(installs[app]).toContain("typescript@6");
+      },
+    );
+
+    it.each(["five", "six"])("keeps the TypeScript of app %s", (app) => {
+      expect(installs[app]).toContain("typescript-eslint@8");
+      expect(installs[app]).not.toContain("typescript@6");
+    });
+
+    it("says which version it replaces", () => {
+      const logged = loggedText(runResult);
+      expect(logged).toContain("seven: replacing TypeScript ^7.1.0");
+      expect(logged).not.toContain("five: replacing");
+    });
+  });
+
+  describe("with comments and a rootDir in tsconfig.json", () => {
+    let runResult;
+
+    beforeAll(async () => {
+      runResult = await helpers
+        .run(join(__dirname, "../index.js"))
+        .withOptions({ skipInstall: true })
+        .inTmpDir((dir) => {
+          writeFiles(dir, {
+            "app/a/ui5.yaml": UI5_YAML,
+            "app/a/package.json": { name: "a" },
+            "app/a/tsconfig.json": `{
+  // Compiler settings
+  "compilerOptions": {
+    "rootDir": "./webapp",
+    "strict": true // keep strict
+  }
+}`,
+            "app/b/ui5.yaml": UI5_YAML,
+            "app/b/package.json": { name: "b" },
+            "app/b/tsconfig.json": { compilerOptions: { rootDir: "../.." } },
+          });
+        });
+    });
+
+    afterAll(() => runResult?.restore());
+
+    it("keeps the comments", () => {
+      assert.fileContent("app/a/tsconfig.json", "// Compiler settings");
+      assert.fileContent("app/a/tsconfig.json", "// keep strict");
+    });
+
+    it("removes only a rootDir that excludes @cds-models", () => {
+      assert.noFileContent("app/a/tsconfig.json", '"rootDir"');
+      assert.fileContent("app/b/tsconfig.json", '"rootDir": "../.."');
+    });
+  });
+
+  describe("with a syntax error in package.json", () => {
+    it("stops, names the file and changes nothing", async () => {
+      const broken = '{\n  "name": "b"\n  "version": "1.0.0"\n}';
+      let dir;
+      await expect(
+        helpers
+          .run(join(__dirname, "../index.js"))
+          .withOptions({ skipInstall: true, force: true })
+          .inTmpDir((tmpDir) => {
+            dir = tmpDir;
+            writeFiles(tmpDir, {
+              "app/a/ui5.yaml": UI5_YAML,
+              "app/a/package.json": { name: "a" },
+              "app/b/ui5.yaml": UI5_YAML,
+              "app/b/package.json": broken,
+            });
+          }),
+      ).rejects.toThrow(/app.b.package\.json has a syntax error on line 3/);
+
+      expect(fs.readFileSync(join(dir, "app/b/package.json"), "utf8")).toBe(
+        broken,
+      );
+      expect(fs.existsSync(join(dir, "app/a/eslint.config.mjs"))).toBe(false);
+    });
+  });
+
+  // Installs the real packages, so it also notices when a new release of
+  // @cbs-consulting/tools or a linter breaks the generated configuration.
+  describe("linting the generated apps", () => {
+    let runResult;
+
+    beforeAll(async () => {
+      const manifest = {
+        _version: "2.0.0",
+        "sap.app": {
+          id: "my.app",
+          type: "application",
+          applicationVersion: { version: "1.0.0" },
+        },
+        "sap.ui5": {
+          dependencies: { minUI5Version: "1.136.0", libs: { "sap.m": {} } },
+        },
+      };
+      runResult = await helpers
+        .run(join(__dirname, "../index.js"))
+        .withOptions({ skipInstall: false })
+        .inTmpDir((dir) => {
+          writeFiles(dir, {
+            "app/js/ui5.yaml": UI5_YAML,
+            "app/js/package.json": { name: "js", version: "1.0.0" },
+            "app/js/webapp/manifest.json": manifest,
+            "app/js/webapp/controller/Main.controller.js": `sap.ui.define(
+    ["sap/ui/core/mvc/Controller", "sap/m/MessageToast"],
+    (Controller, MessageToast) =>
+        Controller.extend("my.app.controller.Main", {
+            onPress() {
+                MessageToast.show("Hello");
+            },
+        })
+);
+`,
+            "app/ts/ui5.yaml": UI5_YAML,
+            // The generator has to replace TypeScript 7, or npm install fails.
+            "app/ts/package.json": {
+              name: "ts",
+              version: "1.0.0",
+              devDependencies: {
+                "@types/openui5": "^1.136.0",
+                typescript: "^7.0.0",
+              },
+            },
+            "app/ts/tsconfig.json": {
+              compilerOptions: {
+                target: "es2022",
+                module: "es2022",
+                moduleResolution: "bundler",
+                skipLibCheck: true,
+                strict: true,
+                types: ["openui5"],
+              },
+              include: ["./webapp/**/*"],
+            },
+            "app/ts/webapp/manifest.json": manifest,
+            "app/ts/webapp/controller/Main.controller.ts": `import MessageToast from "sap/m/MessageToast";
+import Controller from "sap/ui/core/mvc/Controller";
+
+/**
+ * @namespace my.app.controller
+ */
+export default class Main extends Controller {
+    public onPress(): void {
+        MessageToast.show("Hello");
+    }
+}
+`,
+          });
+        });
+    }, 300_000);
+
+    afterAll(() => runResult?.restore());
+
+    const runScript = (app, script) =>
+      spawnSync("npm", ["run", script], {
+        cwd: join(runResult.cwd, "app", app),
+        encoding: "utf8",
+        shell: process.platform === "win32",
+      });
+
+    describe.each(["js", "ts"])("%s app", (app) => {
+      it.each(["lint", "ui5lint"])(
+        "passes npm run %s",
+        (script) => {
+          const { status, stdout, stderr } = runScript(app, script);
+          expect(status, `${stdout}\n${stderr}`).toBe(0);
+        },
+        60_000,
+      );
+
+      it("reports a mistake with both linters", () => {
+        writeFiles(join(runResult.cwd, "app", app), {
+          [`webapp/Mistake.${app}`]: `var core = sap.ui.getCore();\ncore.attachInit(() => {});\n`,
+        });
+        const lint = runScript(app, "lint");
+        expect(lint.status).toBe(1);
+        expect(lint.stdout).toContain("no-var");
+        const ui5lint = runScript(app, "ui5lint");
+        expect(ui5lint.status).toBe(1);
+        expect(ui5lint.stdout + ui5lint.stderr).toContain(`Mistake.${app}`);
+      }, 60_000);
     });
   });
 });

@@ -17,17 +17,23 @@ resources:
   repositories:
     - repository: <%= pipelineAlias %>
       type: git
-      name: <%= pipelineRepository %>
+      name: <%- pipelineRepository %>
 
 steps:
   - template: cap-pipeline.yml@<%= pipelineAlias %>
     parameters:
       deployment_content: |
         gen.zip
+<% if (features.mta) { -%>
         mta.yaml
+<% } -%>
+<% if (features.xsuaa) { -%>
         xs-security.json
+<% } -%>
         dist/**
+<% if (features.mta) { -%>
         mta-ext/**
+<% } -%>
         .cdsrc.json
         resources/**
 
@@ -49,6 +55,7 @@ steps:
   - script: npm test
     displayName: Test
 
+<% if (features.mta) { -%>
   - script: npm install --global mbt
     displayName: Install MTA Build Tool
 
@@ -71,4 +78,10 @@ steps:
 
   # Add custom steps here, for example a deployment to Cloud Foundry with
   # `cf deploy mta_archives/archive.mtar -e mta-ext/dev.mtaext`.
+<% } else { -%>
+  - script: npm run build
+    displayName: Build
+
+  # Add custom steps here
+<% } -%>
 <% } -%>

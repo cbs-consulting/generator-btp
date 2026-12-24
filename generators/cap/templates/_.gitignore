@@ -34,13 +34,13 @@ mta_archives/
 **/dist/
 
 resources/
-# auto generated wildcard
-db/.env
+
+# Environment files, they can hold credentials
+.env
+.env.*
+!.env.example
 
 gen.zip
-
-# LLM
-/.github/
 
 # Generated test data
 test/data/

@@ -33,7 +33,7 @@ describe("spawnSyncOrThrow", () => {
       {
         command: "cds",
         args: ["init", "--add", "typescript"],
-        options: { cwd: "/tmp/x" },
+        options: { stdio: "inherit", cwd: "/tmp/x" },
       },
     ]);
   });
@@ -54,6 +54,27 @@ describe("spawnSyncOrThrow", () => {
         "`cds init` failed. Ensure @sap/cds-dk is installed globally.",
       ),
     ).toThrow(/@sap\/cds-dk/);
+  });
+
+  it("uses the other message when the command is not installed", () => {
+    const failWith = (error) => () =>
+      spawnSyncOrThrow(
+        {
+          spawnSync: () => {
+            throw error;
+          },
+        },
+        "cds",
+        [],
+        undefined,
+        "cds failed",
+        "cds is missing",
+      );
+
+    expect(
+      failWith(Object.assign(new Error("spawn"), { code: "ENOENT" })),
+    ).toThrow(/^cds is missing/);
+    expect(failWith(new Error("exit code 1"))).toThrow(/^cds failed/);
   });
 
   it("includes the underlying execa shortMessage detail", () => {

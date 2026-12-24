@@ -95,7 +95,7 @@ describe("generator-btp:cap", () => {
       customerName: "Custom Customer",
       dbSchema: null,
       useAzureDevOps: false,
-      cdsFeatures: ["typescript", "hana", "xsuaa"],
+      cdsFeatures: ["typescript", "mta", "hana", "xsuaa"],
       expectedProjectNormalized: "custom-features-project",
       expectedCustomerNormalized: "custom-customer",
       expectedDbSchema: "CUSTOM_FEATURES_PROJECT",
@@ -183,11 +183,31 @@ describe("generator-btp:cap", () => {
           ".gitignore",
           ".npmrc",
           ".gitattributes",
-          ".gitconfig.aliases",
           "eslint.config.mjs",
           "prettier.config.mjs",
+          "vitest.config.mjs",
+          "tsconfig.cdsbuild.json",
           "mta.yaml",
         ]);
+      });
+
+      it("should add the Azure DevOps git aliases only with Azure DevOps", () => {
+        const { scripts } = JSON.parse(fs.readFileSync("package.json", "utf8"));
+        if (useAzureDevOps) {
+          assert.file([".gitconfig.aliases"]);
+          expect(scripts["git-config"]).toBeDefined();
+        } else {
+          assert.noFile([".gitconfig.aliases"]);
+          expect(scripts["git-config"]).toBeUndefined();
+        }
+      });
+
+      it("should turn on HDI auto-undeploy for dev and test only", () => {
+        assert.fileContent("mta.yaml", '"auto_undeploy":${autoUndeploy}');
+        assert.fileContent("mta.yaml", /^ {2}autoUndeploy: false$/m);
+        assert.fileContent("mta-ext/dev.mtaext", /^ {4}autoUndeploy: true$/m);
+        assert.fileContent("mta-ext/test.mtaext", /^ {4}autoUndeploy: true$/m);
+        assert.noFileContent("mta-ext/prod.mtaext", "autoUndeploy");
       });
 
       it("should create devcontainer configuration", () => {
@@ -283,7 +303,7 @@ describe("generator-btp:cap", () => {
 
         // Check MTA description uses original project name
         const mtaDescRegex = new RegExp(
-          `description:\\s*MTA for ${projectName.replace(/\s+/g, "\\s+")}`,
+          `description:\\s*"MTA for ${projectName.replace(/\s+/g, "\\s+")}`,
         );
         assert.fileContent("mta.yaml", mtaDescRegex);
 
@@ -469,18 +489,42 @@ describe("generator-btp:cap", () => {
       const { runResult, spawnCalls } = await runWithInstall(["typescript"]);
       runResult.restore();
       const devInstall = spawnCalls.find(
-        (call) => call.command === "npm" && call.args.includes("--save-dev"),
+        (call) => call.command === "npm" && call.args[0] === "install",
       );
-      expect(devInstall.args).toContain("typescript-eslint");
-      expect(devInstall.args).toContain("vitest");
+      expect(devInstall.args).toContainEqual(
+        expect.stringMatching(/^typescript-eslint@/),
+      );
+      expect(devInstall.args).toContainEqual(expect.stringMatching(/^vitest@/));
       expect(
         devInstall.args.filter((arg) => /^typescript@\d/.test(arg)),
       ).toHaveLength(1);
     }, 30000);
 
+    it("should install everything with a single npm command", async () => {
+      const { runResult, spawnCalls } = await runWithInstall(["typescript"]);
+      runResult.restore();
+      const installs = spawnCalls.filter((call) => call.command === "npm");
+      expect(installs).toHaveLength(1);
+      expect(installs[0].args).toContainEqual(
+        expect.stringMatching(/^@sap\/cds(@|$)/),
+      );
+      // Keeps Yeoman from running `npm install` once more.
+      expect(runResult.generator.features.customInstallTask).toBe(true);
+    }, 30000);
+
+    it("should give every package a version", () => {
+      // A new major of any of these can break new projects overnight.
+      const { dependencies, devDependencies } = JSON.parse(
+        fs.readFileSync(join(__dirname, "../dependencies.json"), "utf8"),
+      );
+      for (const entry of [...dependencies, ...devDependencies]) {
+        expect(entry).toMatch(/.@\d/);
+      }
+    });
+
     it("should explain how to recover when npm install fails", async () => {
       await expect(runWithInstall(["typescript"], true)).rejects.toThrow(
-        /run the failed npm install command there again/,
+        /see its output above.*run `npm install` and `npx simple-git-hooks` there/,
       );
     }, 30000);
   });
@@ -509,11 +553,14 @@ describe("generator-btp:cap", () => {
         "test",
         "sqlite",
       ]);
-      const cdsInit = spawnCalls.find((call) => call.command === "cds");
+      const cdsInit = spawnCalls.find(
+        (call) => call.command === "cds" && call.args[0] === "init",
+      );
       expect(cdsInit.args).toEqual([
         "init",
+        "no-db-project",
         "--add",
-        "typescript,tiny-sample,test,sqlite",
+        "typescript,sqlite,tiny-sample,test",
       ]);
     }, 30000);
   });
@@ -525,7 +572,7 @@ describe("generator-btp:cap", () => {
         projectName: "Chmod Project",
         customerName: "Test Customer",
         dbSchema: "CHMOD_PROJECT",
-        cdsFeatures: ["typescript", "sqlite"],
+        cdsFeatures: ["typescript", "hana"],
         useAzureDevOps,
       };
       if (useAzureDevOps) {
@@ -656,6 +703,11 @@ describe("generator-btp:cap", () => {
         `git add -A failed: ${addResult.stderr?.toString("utf8")}`,
       ).toBe(0);
 
+      // The hook must leave files alone that are not part of the commit.
+      const unrelated = join(cwd, "unrelated.json");
+      const unformatted = '{"a":1,\n\n"b":2}';
+      fs.writeFileSync(unrelated, unformatted);
+
       // Run lint-staged directly to simulate the pre-commit hook's linting step
       // (npm test is excluded here as it requires a running CAP server)
       const lintResult = spawnSync("npx", ["lint-staged", "--no-stash"], {
@@ -675,6 +727,26 @@ describe("generator-btp:cap", () => {
         lintResult.status,
         `lint-staged failed on initial commit — linting errors must be fixed before the first commit is possible:\n${output}`,
       ).toBe(0);
+      expect(fs.readFileSync(unrelated, "utf8")).toBe(unformatted);
+      fs.rmSync(unrelated);
     }, 30000);
+
+    it("should include the compiled service handlers in the production build", () => {
+      const cwd = runResult.generator.destinationRoot();
+
+      const result = spawnSync("npm", ["run", "build"], { cwd, stdio: "pipe" });
+      const output = `${result.stdout}\n${result.stderr}`;
+      expect(result.status, output).toBe(0);
+
+      // The build also succeeds, and lists cat-service.ts, when the TypeScript
+      // compiler writes nothing. So check the file and what is in it.
+      const handler = join(cwd, "gen/srv/srv/cat-service.js");
+      expect(fs.existsSync(handler), output).toBe(true);
+      expect(fs.readFileSync(handler, "utf8")).toContain("CatalogService");
+
+      for (const devFile of ["test", "coverage", "vitest.config.mjs"]) {
+        expect(fs.existsSync(join(cwd, "gen/srv", devFile))).toBe(false);
+      }
+    }, 120000);
   });
 });

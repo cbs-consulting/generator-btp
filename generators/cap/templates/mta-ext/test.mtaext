@@ -3,9 +3,14 @@ _schema-version: 3.3.0
 extends: <%= projectNameNormalized %>
 
 parameters:
+<% if (features.hana) { -%>
     schema: <%= dbSchema %>_TEST
+<% } -%>
     ram: 1024M
     diskQuota: 512M
     maxOldSpaceSize: 720
     instanceMinCount: 1
     instanceMaxCount: 2
+<% if (features.hana) { -%>
+    autoUndeploy: true
+<% } -%>

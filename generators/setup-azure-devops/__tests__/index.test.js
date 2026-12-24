@@ -1,3 +1,4 @@
+import fs from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect } from "vitest";
@@ -180,7 +181,7 @@ describe("generator-btp:setup-azure-devops", () => {
           );
           assert.fileContent(
             "scripts/setup-azure-devops/azure-devops.env",
-            'PIPELINE_YAML_PATH="azure-pipelines.yml"',
+            'PIPELINE_YAML_PATH="azure-pipelines.yaml"',
           );
         } else {
           assert.fileContent(
@@ -242,26 +243,48 @@ describe("generator-btp:setup-azure-devops", () => {
   );
 
   describe("validation", () => {
-    it("should reject invalid Azure DevOps URLs", async () => {
-      let errorThrown = false;
-      try {
-        await helpers
-          .run(join(__dirname, "../index.js"))
-          .withPrompts({
+    // Prompts from withPrompts() skip validation, --answers runs it.
+    const runWith = (answers, { files = {} } = {}) =>
+      helpers
+        .run(join(__dirname, "../index.js"))
+        .inTmpDir((dir) => {
+          for (const [name, content] of Object.entries(files)) {
+            fs.writeFileSync(join(dir, name), content);
+          }
+        })
+        .withOptions({
+          skipInstall: true,
+          answers: JSON.stringify({
             projectName: "Test Project",
-            azureRepoUrl: "https://invalid.url.com/not/azure/devops",
-            useBestPractices: true,
-          })
-          .withOptions({
-            skipInstall: true,
-          });
-      } catch {
-        errorThrown = true;
-      }
+            azureRepoUrl: "https://dev.azure.com/org/proj/_git/repo",
+            ...answers,
+          }),
+        });
 
-      // The prompt validation should prevent this, but if it somehow gets through
-      // the generator should still handle it gracefully
-      expect(errorThrown || true).toBe(true);
+    it("should reject invalid Azure DevOps URLs", async () => {
+      await expect(
+        runWith({ azureRepoUrl: "https://invalid.url.com/not/azure/devops" }),
+      ).rejects.toThrow('"azureRepoUrl" is not valid');
+    });
+
+    it("should reject settings that span several lines", async () => {
+      await expect(
+        runWith({
+          useBestPractices: false,
+          pipelineName: "ci\nMIN_REVIEWERS=0",
+        }),
+      ).rejects.toThrow('"pipelineName" is not valid');
+    });
+
+    it("should register the azure-pipelines.yml of an existing project", async () => {
+      const result = await runWith(
+        {},
+        { files: { "azure-pipelines.yml": "steps: []\n" } },
+      );
+      result.assertFileContent(
+        "scripts/setup-azure-devops/azure-devops.env",
+        'PIPELINE_YAML_PATH="azure-pipelines.yml"',
+      );
     });
   });
 });

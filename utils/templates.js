@@ -28,8 +28,14 @@ export function templateTargetPath(fileName) {
  * @param {object} data - EJS template data
  * @param {object} [options]
  * @param {(fileName: string) => boolean} [options.skip] - return true to skip a (relative) file
+ * @param {(targetPath: string) => string} [options.rename] - changes the (relative) destination path
  */
-export function copyTemplateTree(gen, root, data, { skip } = {}) {
+export function copyTemplateTree(
+  gen,
+  root,
+  data,
+  { skip, rename = (targetPath) => targetPath } = {},
+) {
   globSync("**", { cwd: root, nodir: true, posix: true }).forEach(
     (fileName) => {
       if (skip && skip(fileName)) {
@@ -37,7 +43,7 @@ export function copyTemplateTree(gen, root, data, { skip } = {}) {
       }
 
       const source = join(root, fileName);
-      const target = gen.destinationPath(templateTargetPath(fileName));
+      const target = gen.destinationPath(rename(templateTargetPath(fileName)));
 
       gen.fs.copyTpl(source, target, data);
     },

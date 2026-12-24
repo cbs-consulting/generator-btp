@@ -1,14 +1,25 @@
 _schema-version: 3.3.0
 ID: <%= projectNameNormalized %>
-description: MTA for <%= projectName %>
+description: <%- JSON.stringify(`MTA for ${projectName}`) %>
 version: 1.0.0
 modules:
   - name: <%= projectNameNormalized %>-srv
     type: nodejs
     path: gen/srv
     requires:
+<% if (features.hana) { -%>
       - name: <%= projectNameNormalized %>-db-service
+<% } -%>
+<% if (features.xsuaa) { -%>
       - name: <%= projectNameNormalized %>-auth-service
+<% } -%>
+<% if (features.ias) { -%>
+      - name: <%= projectNameNormalized %>-ias-service
+        parameters:
+          config:
+            credential-type: X509_GENERATED
+            app-identifier: srv
+<% } -%>
       - name: <%= projectNameNormalized %>-destination-service
       - name: <%= projectNameNormalized %>-connectivity-service
       - name: <%= projectNameNormalized %>-autoscaler
@@ -34,7 +45,14 @@ modules:
         public: true
         properties:
           srv-url: ${default-live-url}
+<% if (features.ams) { -%>
+    deployed-after:
+      - <%= projectNameNormalized %>-ams-policies-deployer
+<% } -%>
     properties:
+<% if (features.ams) { -%>
+      AMS_DCL_ROOT: ams/dcl
+<% } -%>
       SAP_CLOUD_SDK_LOG_LEVEL: 'error'
       OPTIMIZE_MEMORY: true
       NODE_OPTIONS: '--max-old-space-size=${maxOldSpaceSize}'
@@ -43,17 +61,48 @@ modules:
       memory: ${ram}
       disk-quota: ${diskQuota}
       command: node ./node_modules/@sap/cds/bin/serve
+<% if (features.ias) { -%>
+      routes:
+        - route: '${default-url}'
+        - route: '${default-host}.cert.${default-domain}'
+<% } -%>
     build-parameters:
       builder: custom
       commands: []
       ignore:
         - node_modules/
 
+<% if (features.ams) { -%>
+  - name: <%= projectNameNormalized %>-ams-policies-deployer
+    type: javascript.nodejs
+    path: gen/policies
+    requires:
+      - name: <%= projectNameNormalized %>-ias-service
+        parameters:
+          config:
+            credential-type: X509_GENERATED
+            app-identifier: ams-policy-deployer
+    parameters:
+      buildpack: nodejs_buildpack
+      no-route: true
+      no-start: true
+      tasks:
+        - name: deploy-dcl
+          command: npm start
+          memory: 512M
+    build-parameters:
+      builder: custom
+      commands: []
+      ignore:
+        - node_modules/
+
+<% } -%>
+<% if (features.hana) { -%>
   - name: <%= projectNameNormalized %>-db-deployer
     type: hdb
     path: gen/db
     properties:
-      HDI_DEPLOY_OPTIONS: '{"auto_undeploy":true, "use_hdb": true, "exit" : true}'
+      HDI_DEPLOY_OPTIONS: '{"auto_undeploy":${autoUndeploy}, "use_hdb": true, "exit" : true}'
     requires:
       - name: <%= projectNameNormalized %>-db-service
         properties:
@@ -66,6 +115,8 @@ modules:
       ignore:
         - node_modules/
 
+<% } -%>
+<% if (features.html5Repo) { -%>
   - name: <%= projectNameNormalized %>-destination-content
     type: com.sap.application.content
     requires:
@@ -80,10 +131,12 @@ modules:
         parameters:
           service-key:
             name: <%= projectNameNormalized %>-html-repo-host-service-key
+<% if (features.xsuaa) { -%>
       - name: <%= projectNameNormalized %>-auth-service
         parameters:
           service-key:
             name: <%= projectNameNormalized %>-auth-service-key
+<% } -%>
     parameters:
       content:
         instance:
@@ -92,16 +145,20 @@ modules:
               ServiceInstanceName: <%= projectNameNormalized %>-html-repo-host-service
               ServiceKeyName: <%= projectNameNormalized %>-html-repo-host-service-key
               sap.cloud.service: <%= projectNameNormalized %>
+<% if (features.xsuaa) { -%>
             - Authentication: OAuth2UserTokenExchange
               Name: <%= projectNameNormalized %>-auth-service
               ServiceInstanceName: <%= projectNameNormalized %>-auth-service
               ServiceKeyName: <%= projectNameNormalized %>-auth-service-key
               sap.cloud.service: <%= projectNameNormalized %>
+<% } -%>
           existing_destinations_policy: update
     build-parameters:
       no-source: true
 
+<% } -%>
 resources:
+<% if (features.hana) { -%>
   - name: <%= projectNameNormalized %>-db-service
     type: com.sap.xs.hdi-container
     parameters:
@@ -112,6 +169,8 @@ resources:
     properties:
       hdi-container-name: ${service-name}
 
+<% } -%>
+<% if (features.xsuaa) { -%>
   - name: <%= projectNameNormalized %>-auth-service
     type: org.cloudfoundry.managed-service
     parameters:
@@ -123,7 +182,31 @@ resources:
       service-keys:
         - name: <%= projectNameNormalized %>-auth-service-key
       service-plan: application
-      
+
+<% } -%>
+<% if (features.ias) { -%>
+  - name: <%= projectNameNormalized %>-ias-service
+    type: org.cloudfoundry.managed-service
+    parameters:
+      config:
+        display-name: <%= projectNameNormalized %>
+        provided-apis:
+          - name: <%= projectNameNormalized %>-ias-api
+            description: API exposed by the application
+        oauth2-configuration:
+          token-policy:
+            access-token-format: jwt
+<% if (features.ams) { -%>
+        authorization:
+          enabled: true
+<% } -%>
+        xsuaa-cross-consumption: true
+      service: identity
+      service-name: <%= projectNameNormalized %>-ias-service
+      service-plan: application
+
+<% } -%>
+<% if (features.html5Repo) { -%>
   - name: <%= projectNameNormalized %>-html-repo-host-service
     type: org.cloudfoundry.managed-service
     parameters:
@@ -138,9 +221,11 @@ resources:
       service-name: <%= projectNameNormalized %>-html-repo-runtime-service
       service-plan: app-runtime
 
+<% } -%>
   - name: <%= projectNameNormalized %>-destination-service
     type: org.cloudfoundry.managed-service
     parameters:
+<% if (features.html5Repo) { -%>
       config:
         HTML5Runtime_enabled: true
         init_data:
@@ -154,17 +239,23 @@ resources:
               - Authentication: NoAuthentication
                 HTML5.DynamicDestination: true
                 HTML5.ForwardAuthToken: true
+<% if (features.ias) { -%>
+                HTML5.IASDependencyName: <%= projectNameNormalized %>-ias-api
+<% } -%>
                 Name: <%= projectNameNormalized %>-srv-api
                 ProxyType: Internet
                 Type: HTTP
                 URL: ~{srv-api/srv-url}
             existing_destinations_policy: update
         version: 1.0.0
+<% } -%>
       service: destination
       service-name: <%= projectNameNormalized %>-destination-service
       service-plan: lite
+<% if (features.html5Repo) { -%>
     requires:
       - name: srv-api
+<% } -%>
 
   - name: <%= projectNameNormalized %>-connectivity-service
     type: org.cloudfoundry.managed-service
@@ -178,6 +269,14 @@ resources:
       service: autoscaler
       service-plan: standard
 parameters:
+<% if (features.html5Repo) { -%>
   deploy_mode: html5-repo
+<% } -%>
   enable-parallel-deployments: true
+<% if (features.hana) { -%>
   schema: null
+  # true drops tables, with their data, that were removed from the model. Only
+  # dev.mtaext and test.mtaext turn it on. To drop a table in production, list
+  # its file in db/undeploy.json.
+  autoUndeploy: false
+<% } -%>
