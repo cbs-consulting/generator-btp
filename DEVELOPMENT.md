@@ -95,6 +95,8 @@ This guide explains how to develop and test the cbs Best Practice Generator.
 │   ├── test-in-devcontainer.sh           # Boots the generated devcontainer & runs first commit
 │   └── is-newer-version.mjs              # Version check of the Release workflow
 ├── __tests__/                            # Changelog, plugin manifest and release checks
+├── AGENTS.md                             # Instructions for coding agents (CLAUDE.md and
+│                                         # .github/copilot-instructions.md point to it)
 ├── package.json
 ├── README.md
 ├── DEVELOPMENT.md
@@ -567,8 +569,8 @@ of `main` and the pull requests queued ahead of it, and merges it when the
 checks pass there too. You don't have to update your branch with `main`
 first.
 
-Dependabot's minor and patch updates are approved and queued automatically
-once their checks pass; major updates wait for a maintainer.
+A maintainer adds Dependabot's updates to the merge queue once their checks
+pass. Nothing merges on its own.
 
 Commit messages are free-form; describe what changed and why. The changelog,
 not the commit history, is what users read.

@@ -2,7 +2,9 @@
 
 Thank you for helping to improve `@cbs-consulting/generator-btp`. This guide
 explains how to propose a change. [DEVELOPMENT.md](DEVELOPMENT.md) explains how
-the generators work and how to test them locally.
+the generators work and how to test them locally. [AGENTS.md](AGENTS.md) sums
+up the layout and the rules that tests and CI enforce, for people and coding
+agents alike.
 
 By taking part in this project you agree to follow our
 [Code of Conduct](CODE_OF_CONDUCT.md). To report a security problem, follow the
