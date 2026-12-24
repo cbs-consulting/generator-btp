@@ -1,31 +1,47 @@
 import fs from "node:fs";
-import { parse } from "comment-json";
+import { parse, stringify } from "comment-json";
 import union from "lodash.union";
 
-// Read JSON (with comments) from generator source path
-function readJsonC(filePath, defaults) {
-  try {
-    const raw = fs.readFileSync(filePath, "utf8");
-    return parse(raw);
-  } catch {
+// An empty file has no content to lose, so it counts as missing. A file that
+// cannot be parsed must stop the run: treating it as empty would overwrite it
+// and lose what is in it.
+function parseJsonC(raw, filePath, defaults) {
+  const text = raw.replace(/^\uFEFF/, "");
+  if (text.trim() === "") {
     return defaults;
+  }
+  try {
+    return parse(text);
+  } catch (error) {
+    throw new Error(
+      `${filePath} has a syntax error on line ${error.line}. Fix the file and run the generator again.`,
+      { cause: error },
+    );
   }
 }
 
-// Read JSON (with comments) from destination path using mem-fs or fs
-function readJsonCSafe(gen, destPath, defaults) {
-  try {
-    if (gen.fs.exists(destPath)) {
-      const raw = gen.fs.read(destPath);
-      return parse(raw);
-    } else if (fs.existsSync(destPath)) {
-      const raw = fs.readFileSync(destPath, "utf8");
-      return parse(raw);
-    }
-  } catch {
-    /* ignore and fall back */
+// Read JSON (with comments) from generator source path. A missing file gives
+// the defaults, a file with a syntax error throws.
+function readJsonC(filePath, defaults) {
+  if (!fs.existsSync(filePath)) {
+    return defaults;
   }
-  return defaults;
+  return parseJsonC(fs.readFileSync(filePath, "utf8"), filePath, defaults);
+}
+
+// Read JSON (with comments) from destination path using mem-fs or fs. A missing
+// file gives the defaults, a file with a syntax error throws.
+function readJsonCSafe(gen, destPath, defaults) {
+  if (gen.fs.exists(destPath)) {
+    return parseJsonC(gen.fs.read(destPath), destPath, defaults);
+  }
+  return readJsonC(destPath, defaults);
+}
+
+// Write an object from readJsonC or readJsonCSafe with its comments. They are
+// kept as long as the object is changed in place, not merged into a new one.
+function writeJsonC(gen, destPath, value) {
+  gen.fs.write(destPath, `${stringify(value, null, 2)}\n`);
 }
 
 function mergeArray(objValue, srcValue) {
@@ -63,4 +79,4 @@ function sortPackageJson(pkg) {
   return sorted;
 }
 
-export { readJsonC, readJsonCSafe, mergeArray, sortPackageJson };
+export { readJsonC, readJsonCSafe, writeJsonC, mergeArray, sortPackageJson };

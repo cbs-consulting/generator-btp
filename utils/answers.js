@@ -46,7 +46,11 @@ export function loadAnswers(value, cwd = process.cwd()) {
     }
   }
 
-  if (typeof answers !== "object" || Array.isArray(answers)) {
+  if (
+    typeof answers !== "object" ||
+    answers === null ||
+    Array.isArray(answers)
+  ) {
     throw new Error(
       '--answers must be a JSON object, for example {"projectName": "My Project"}.',
     );
@@ -84,8 +88,16 @@ function checkType(question, value) {
       return typeof value === "number" && !Number.isNaN(value)
         ? undefined
         : "must be a number";
-    case "checkbox":
-      return Array.isArray(value) ? undefined : "must be an array";
+    case "checkbox": {
+      if (!Array.isArray(value)) return "must be an array";
+      const values = (question.choices ?? []).map(
+        (choice) => choice.value ?? choice,
+      );
+      const unknown = value.filter((entry) => !values.includes(entry));
+      return unknown.length === 0
+        ? undefined
+        : `has unknown value(s) ${unknown.map((v) => JSON.stringify(v)).join(", ")}. Allowed: ${values.map((v) => JSON.stringify(v)).join(", ")}`;
+    }
     case "list":
     case "rawlist":
     case "select": {

@@ -8,8 +8,9 @@ import { resolve } from "node:path";
 export const PRESET_ENV_VAR = "BTP_GENERATOR_PRESET";
 
 const DEFAULT_PRESET = {
-  // Public image that cbs's private base image mirrors.
-  baseImage: "mcr.microsoft.com/devcontainers/base:debian",
+  // Public image that cbs's private base image mirrors. Pinned to a Debian
+  // release, so a new one does not reach existing projects by itself.
+  baseImage: "mcr.microsoft.com/devcontainers/base:2-debian13",
   // Empty means the generated project gets a self-contained pipeline instead
   // of a template from a shared repository.
   pipelineRepository: "",
@@ -61,6 +62,12 @@ export function resolvePreset(nameOrPath, cwd = process.cwd()) {
     });
   }
 
+  if (typeof custom !== "object" || custom === null || Array.isArray(custom)) {
+    throw new Error(
+      `Preset file ${file} must contain a JSON object, for example {"baseImage": "registry.example.com/debian:latest"}.`,
+    );
+  }
+
   const unknownKeys = Object.keys(custom).filter(
     (key) => !PRESET_KEYS.includes(key),
   );
@@ -68,6 +75,15 @@ export function resolvePreset(nameOrPath, cwd = process.cwd()) {
     throw new Error(
       `Unknown key(s) in preset file ${file}: ${unknownKeys.join(", ")}. Allowed: ${PRESET_KEYS.join(", ")}.`,
     );
+  }
+
+  for (const [key, setting] of Object.entries(custom)) {
+    if (typeof setting !== "string") {
+      throw new Error(`"${key}" in preset file ${file} must be a string.`);
+    }
+  }
+  if (custom.baseImage?.trim() === "") {
+    throw new Error(`"baseImage" in preset file ${file} must not be empty.`);
   }
 
   return { name: file, ...DEFAULT_PRESET, ...custom };

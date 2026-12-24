@@ -1,0 +1,11 @@
+// `cds build` compiles the service handlers with this file. tsconfig.json only
+// checks types ("noEmit"), so without it the build would contain no handlers.
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "noEmit": false,
+    "rootDir": ".",
+    "outDir": "gen/srv"
+  },
+  "exclude": ["app", "gen", "test", "coverage", "**/*.config.*"]
+}

@@ -1,18 +1,47 @@
 import Generator from "yeoman-generator";
 import fs from "node:fs";
-import { basename, dirname, join } from "node:path";
+import { basename, dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import chalk from "chalk";
+import { globSync } from "glob";
 import mergewith from "lodash.mergewith";
 import {
   readJsonC,
   readJsonCSafe,
+  writeJsonC,
   mergeArray,
   sortPackageJson,
 } from "../../utils/jsonFile.js";
+import { spawnSyncOrThrow } from "../../utils/spawn.js";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
+
+// typescript-eslint supports TypeScript below 6.1. An app keeps a version that
+// works, because TypeScript 6 rejects options that are common in apps written
+// for 5. Any other version, such as 7, makes npm install fail (ERESOLVE).
+const TYPESCRIPT = "typescript@6";
+const SUPPORTED_TYPESCRIPT = /^[~^]?[456](\.[\w-]+)*$/;
+
+/**
+ * The language an app is written in, which decides its ESLint configuration.
+ * The sources decide, not tsconfig.json: earlier versions of this generator
+ * also wrote one into JavaScript apps.
+ *
+ * @param {string} appDir
+ * @returns {"ts" | "js"}
+ */
+function appLanguage(appDir) {
+  const hasSources = (extension) =>
+    globSync(`{webapp,src}/**/*.${extension}`, {
+      cwd: appDir,
+      ignore: ["**/node_modules/**", "**/*.d.ts"],
+    }).length > 0;
+
+  if (hasSources("ts")) return "ts";
+  if (hasSources("js")) return "js";
+  return fs.existsSync(join(appDir, "tsconfig.json")) ? "ts" : "js";
+}
 
 export default class extends Generator {
   _tplRoot = join(__dirname, "templates");
@@ -59,10 +88,13 @@ export default class extends Generator {
 
     // Apply templates and merges to each detected UI5 app directory
     for (const appDir of appDirs) {
+      const language = appLanguage(appDir);
+
       // 1) Copy template files into appDir
-      this.fs.copy(
+      this.fs.copyTpl(
         join(this._tplRoot, "eslint.config.mjs"),
         join(appDir, "eslint.config.mjs"),
+        { language },
       );
       this.fs.copy(
         join(this._tplRoot, "ui5lint.config.mjs"),
@@ -78,63 +110,92 @@ export default class extends Generator {
       const mergedPkg = mergewith({}, destPkg, addPkg, mergeArray);
       this.fs.writeJSON(destPkgPath, sortPackageJson(mergedPkg));
 
-      // tsconfig.json - handle rootDir sentinel and union rootDirs
+      // tsconfig.json: make the types in @cds-models available. A JavaScript app
+      // does not need the file, so it is only extended there, not created.
       const destTsPath = join(appDir, "tsconfig.json");
-      const addTsPath = join(this._addRoot, "tsconfig.json");
-      const destTs = readJsonCSafe(this, destTsPath, {});
-      const addTs = readJsonC(addTsPath, {});
-      if (!destTs.compilerOptions) destTs.compilerOptions = {};
-
-      const addRootDir = addTs.compilerOptions
-        ? addTs.compilerOptions.rootDir
-        : undefined;
-      if (addRootDir === "DELETE") {
-        if (destTs.compilerOptions.rootDir)
-          delete destTs.compilerOptions.rootDir;
-      } else if (typeof addRootDir === "string") {
-        destTs.compilerOptions.rootDir = addRootDir;
+      if (language === "ts" || fs.existsSync(destTsPath)) {
+        this._extendTsConfig(appDir, destTsPath);
       }
-
-      const desiredRootDirs =
-        addTs.compilerOptions && Array.isArray(addTs.compilerOptions.rootDirs)
-          ? addTs.compilerOptions.rootDirs
-          : [];
-      const currentRootDirs = Array.isArray(destTs.compilerOptions.rootDirs)
-        ? destTs.compilerOptions.rootDirs
-        : [];
-      destTs.compilerOptions.rootDirs = Array.from(
-        new Set([...currentRootDirs, ...desiredRootDirs]),
-      );
-
-      this.fs.writeJSON(destTsPath, destTs);
     }
   }
 
+  // Changes the parsed file in place, which keeps the comments in it.
+  _extendTsConfig(appDir, tsConfigPath) {
+    const tsConfig = readJsonCSafe(this, tsConfigPath, {});
+    const addTs = readJsonC(join(this._addRoot, "tsconfig.json"), {});
+    tsConfig.compilerOptions ??= {};
+    const { compilerOptions } = tsConfig;
+
+    // A rootDir inside the app makes TypeScript refuse the types in
+    // ../../@cds-models (TS6059), so the added rootDirs would be useless.
+    if (
+      typeof compilerOptions.rootDir === "string" &&
+      !relative(appDir, resolve(appDir, compilerOptions.rootDir)).startsWith(
+        "..",
+      )
+    ) {
+      this.log(
+        `   ${basename(appDir)}: removed "rootDir" from tsconfig.json, because it excludes the CAP types in @cds-models.`,
+      );
+      delete compilerOptions.rootDir;
+    }
+
+    if (!Array.isArray(compilerOptions.rootDirs)) {
+      compilerOptions.rootDirs = [];
+    }
+    for (const rootDir of addTs.compilerOptions.rootDirs) {
+      if (!compilerOptions.rootDirs.includes(rootDir)) {
+        compilerOptions.rootDirs.push(rootDir);
+      }
+    }
+
+    writeJsonC(this, tsConfigPath, tsConfig);
+  }
+
   install() {
-    if (this.options.skipInstall) {
+    if (this.options.skipInstall || this._detectedUi5Apps.length === 0) {
       return;
     }
 
     this.log(chalk.bold("\n📦 Installing npm dependencies for UI5 apps..."));
-    const dependenciesPath = join(this._ui5Root, "dependencies.json");
-    const dependencies = readJsonCSafe(this, dependenciesPath, {});
-    const devDeps = Array.isArray(dependencies.devDependencies)
-      ? dependencies.devDependencies
-      : [];
-    if (!this._detectedUi5Apps || this._detectedUi5Apps.length === 0) return;
+    const dependencies = readJsonC(join(this._ui5Root, "dependencies.json"));
     for (const appDir of this._detectedUi5Apps) {
-      if (devDeps.length === 0) continue;
-      this.spawnSync(
+      const devDeps = [...dependencies.devDependencies];
+      const isTypeScript = appLanguage(appDir) === "ts";
+      if (isTypeScript) {
+        devDeps.push(...dependencies.typescriptDevDependencies);
+      }
+
+      const appPkg = readJsonCSafe(this, join(appDir, "package.json"), {});
+      const declared =
+        appPkg.devDependencies?.typescript ?? appPkg.dependencies?.typescript;
+      if (declared ? !SUPPORTED_TYPESCRIPT.test(declared) : isTypeScript) {
+        devDeps.push(TYPESCRIPT);
+        if (declared) {
+          this.log(
+            chalk.yellow(
+              `⚠  ${basename(appDir)}: replacing TypeScript ${declared} with ${TYPESCRIPT}, because typescript-eslint does not support it yet.`,
+            ),
+          );
+        }
+      }
+
+      spawnSyncOrThrow(
+        this,
         "npm",
         ["install", "--save-dev", "--save-exact"].concat(devDeps),
-        {
-          cwd: appDir,
-        },
+        { cwd: appDir },
+        `npm install failed in ${appDir}. The configuration files are already written, so fix the problem and run the generator again.`,
       );
     }
   }
 
   end() {
+    // writing() has already said that there are no apps.
+    if (this._detectedUi5Apps.length === 0) {
+      return;
+    }
+
     this.log(chalk.bold.green("\n ✅ UI5 best practices applied."));
     this.log("Next steps:");
     this.log("1) Review/commit the changes.");

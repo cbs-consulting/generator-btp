@@ -8,6 +8,92 @@ version and the date. The tests fail while the version in `package.json` has
 no entry here, and the Release workflow publishes the entry as the GitHub
 release notes.
 
+## Unreleased
+
+- The CAP generator works without the `typescript` feature. It then creates a
+  JavaScript project; before, `cds init` stopped with "Cannot mix Node.js and
+  Java".
+- `mta.yaml`, the MTA extensions, the pipeline, the ESLint and Vitest configs,
+  the sample handler, the sample test and the npm scripts match the CDS
+  features you choose. Before, they always assumed HANA, XSUAA, the HTML5
+  repository and TypeScript. `ias` and `ams` get their services and bindings.
+- Project names with umlauts, `&`, quotes or colons give valid package, service
+  and schema names: "Müller & Söhne" becomes `mueller-soehne`. A name without
+  any letter or digit is refused, and the CAP generator shows the technical
+  name it uses.
+- The output of `cds`, `npm` and `git` is shown, and a missing command is named
+  together with how to install it. Before, a failure only gave an exit code.
+- A new CAP project no longer asks to overwrite the files `cds init` has just
+  written, so `--force` is not needed for it.
+- With `--skip-install`, `package.json` lists all tools, so a later
+  `npm install` completes the project. The next steps mention it.
+- The CAP generator accepts a target folder whose name is not a valid package
+  name, such as "My Project".
+- `--answers` refuses unknown CDS features, `null` and a `minReviewers` that is
+  not a whole number, and a preset file is checked for wrong types.
+- The CAP generator refuses a folder that already has a project in it, before
+  it changes anything. Inside another git repository it creates no nested one
+  and leaves the hooks of the outer one alone.
+- The CAP generator can add private npm feeds to the dev container, like the
+  dev container generator (`npmFeeds` in `--answers`).
+- The CAP generator runs `npm install` once instead of three times.
+- `http` is left out without `tiny-sample`, since `cds init` fails on it in a
+  project that has no service.
+- The production build of a new TypeScript CAP project contains the service
+  handlers again. Recent `@sap/cds-dk` versions create a `tsconfig.json` with
+  `noEmit`, so `npm run build` succeeded without them and the deployed app had
+  no custom logic. The generator now adds a `tsconfig.cdsbuild.json`. To fix an
+  existing project, copy that file from a new one.
+- HDI auto-undeploy is off unless an MTA extension turns it on, which only
+  `dev.mtaext` and `test.mtaext` do. In production, removing an entity no longer
+  drops its table and data.
+- `npm run create-ownHDI` names the container after your Cloud Foundry user and
+  refuses the name of the shared database, which it used by default before. It
+  waits until the container is ready instead of for five seconds.
+- The pre-commit hook formats and lints only the staged files, and is also set
+  up when a cloned project is installed with npm 12.
+- `npm run upgrade-deps` skips updates that other packages do not support yet,
+  such as TypeScript 7.
+- The CAP generator installs fixed major versions of all packages. It stops if
+  the global `@sap/cds-dk` is older than version 10 and warns if it is newer.
+- The generated `.gitignore` covers `.env` files and no longer `.github/`.
+- The git aliases are only added with Azure DevOps, and `git close-ticket` can
+  push a branch that is not on the remote yet.
+- `npm run coverage-report` opens the report, and Vitest no longer warns about
+  its config file, which is now `vitest.config.mjs`.
+- `npm run lint` and `npm run ui5lint` work in UI5 apps. Before, both stopped
+  with an import error. Run the UI5 generator again to repair an existing app.
+- The UI5 generator gives JavaScript apps the JavaScript lint rules, and no
+  longer creates a `tsconfig.json` in them.
+- The UI5 generator installs TypeScript 6 in apps that use version 7, which
+  typescript-eslint does not support yet. Before, `npm install` failed.
+- The UI5 generator keeps the comments in `tsconfig.json`, and removes a
+  `rootDir` that hides the CAP types from the app.
+- The UI5 generator no longer reports success when it finds no apps.
+- A `package.json` or `tsconfig.json` with a syntax error stops the run. Before,
+  it counted as empty and could be overwritten.
+- npm feed values are trimmed and checked, and project names with spaces work.
+- Two clones of a project can have their dev containers open at the same time.
+  The default base image is pinned to Debian 13, and the MCP servers to a
+  release line.
+- The Azure DevOps `setup.sh` creates the build validation and merge policies
+  again. It stopped before them without an error, because the Azure CLI refused
+  one of its queries.
+- The Azure DevOps setup registers `azure-pipelines.yaml`, the file that the CAP
+  generator writes, instead of `azure-pipelines.yml`. The standalone setup keeps
+  `azure-pipelines.yml` in a project that has only that file. `setup.sh` stops
+  when the pipeline file does not exist or an existing pipeline uses another
+  one, because the build validation would block every pull request.
+- The Azure DevOps repository URL can be the clone URL
+  (`https://ORG@dev.azure.com/...`), a `visualstudio.com` URL or the short URL
+  of a project's default repository. Encoded names such as `My%20Project` are
+  decoded.
+- `setup.sh` shows why a policy could not be created and stops, instead of
+  reporting that it "may already exist". It names the actual default branch and
+  creates the initial commit on the configured main branch.
+- `setup.sh` reads `azure-devops.env` as text. Before, commands in a value, such
+  as `$(...)` in a pipeline name, were run.
+
 ## 1.6.0 - 2026-11-26
 
 - Includes the changes of 1.5.0, which was not published to npm.

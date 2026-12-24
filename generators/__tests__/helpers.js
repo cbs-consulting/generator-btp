@@ -21,7 +21,7 @@ export function assertDevcontainerTemplating(
 
   // Verify docker container name uses normalized names
   const dockerNameRegex = new RegExp(
-    `"--name=${expectedCustomerNormalized}\\.${expectedProjectNormalized}"`,
+    `"--name=${expectedCustomerNormalized}\\.${expectedProjectNormalized}\\.\\$\\{devcontainerId\\}"`,
   );
   assert.fileContent(".devcontainer/devcontainer.json", dockerNameRegex);
 }

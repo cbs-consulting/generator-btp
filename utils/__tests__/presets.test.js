@@ -15,7 +15,7 @@ describe("resolvePreset", () => {
 
   it("uses the public base image by default", () => {
     expect(resolvePreset("default").baseImage).toBe(
-      "mcr.microsoft.com/devcontainers/base:debian",
+      "mcr.microsoft.com/devcontainers/base:2-debian13",
     );
   });
 
@@ -70,6 +70,20 @@ describe("resolvePreset", () => {
       expect(() => resolvePreset("typo.json", dir)).toThrow(
         /Unknown key\(s\).*baseimage/,
       );
+    });
+
+    it.each([
+      ["null", /must contain a JSON object/],
+      ["[]", /must contain a JSON object/],
+      ['{"baseImage": 123}', /"baseImage".*must be a string/],
+      [
+        '{"pipelineRepository": null}',
+        /"pipelineRepository".*must be a string/,
+      ],
+      ['{"baseImage": " "}', /"baseImage".*must not be empty/],
+    ])("rejects %s", (content, message) => {
+      fs.writeFileSync(join(dir, "wrong.json"), content);
+      expect(() => resolvePreset("wrong.json", dir)).toThrow(message);
     });
 
     it("rejects a missing file", () => {

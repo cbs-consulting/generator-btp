@@ -40,6 +40,8 @@ describe("loadAnswers", () => {
     );
     fs.writeFileSync(join(dir, "list.json"), "[1]");
     expect(() => loadAnswers("list.json", dir)).toThrow(/JSON object/);
+    fs.writeFileSync(join(dir, "null.json"), "null");
+    expect(() => loadAnswers("null.json", dir)).toThrow(/JSON object/);
   });
 });
 
@@ -131,6 +133,12 @@ describe("answerQuestions", () => {
     await expect(answerQuestions(questions, { features: "a" })).rejects.toThrow(
       '"features" must be an array',
     );
+  });
+
+  it("rejects unknown entries of a checkbox answer", async () => {
+    await expect(
+      answerQuestions(questions, { features: ["a", "x", 42] }),
+    ).rejects.toThrow('"features" has unknown value(s) "x", 42. Allowed: "a"');
   });
 
   it("asks for a required answer that has no default", async () => {

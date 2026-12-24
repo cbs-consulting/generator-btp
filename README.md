@@ -23,7 +23,7 @@ pipelines. Each part is its own sub-generator, so you can use them together or
 one at a time.
 
 Needs Node.js 22.22.1 or newer. The CAP generator also needs
-[`@sap/cds-dk`](https://www.npmjs.com/package/@sap/cds-dk) installed globally.
+[`@sap/cds-dk`](https://www.npmjs.com/package/@sap/cds-dk) version 10 installed globally.
 Everything else, such as `@cbs-consulting/tools`, ESLint, Prettier and Vitest,
 is installed into the generated project as devDependencies, so it does not
 have to be installed globally.
@@ -77,47 +77,69 @@ the project's own dev container.
 
 Runs `cds init` with the CDS features you choose (TypeScript, MTA, XSUAA, HANA,
 SQLite, HTML5 repo, sample content, HTTP, tests; all selected by default; AMS
-and IAS are available but not selected) and
-then adds:
+and IAS are available but not selected) and then
+adds the following. The files match the features: without TypeScript you
+get a JavaScript project, and `mta.yaml` only has the services you chose.
 
 - ESLint and Prettier, configured through [`@cbs-consulting/tools`](https://www.npmjs.com/package/@cbs-consulting/tools)
 - pre-commit hooks (`simple-git-hooks` + `lint-staged`) that lint, format and test
-- `mta.yaml` with extensions for dev, test and prod in `mta-ext/`
-- git aliases for ticket-based branches and pull requests (`.gitconfig.aliases`)
-- the [dev container](#devcontainer), always
+- `mta.yaml` with extensions for dev, test and prod in `mta-ext/`, with the MTA feature
+- the [dev container](#devcontainer), always, with [private npm feeds](#devcontainer) if you need them
 - the [Azure DevOps setup](#azure-devops) and an `azure-pipelines.yaml`, if you
   use Azure DevOps. Without a shared pipeline repository, the pipeline lints,
   tests and builds the MTA archive on its own and publishes it as the `mta`
   artifact. With one, it uses that repository's `cap-pipeline.yml` template.
+- git aliases for ticket-based branches and Azure DevOps pull requests
+  (`.gitconfig.aliases`), if you use Azure DevOps
+
+Two features depend on others: `test` adds `sqlite`, and `http` is left out
+without the sample content, because it needs a service. The generator says so
+when it changes your choice.
+
+The folder you choose must not have a project in it yet. In a folder of an
+existing git repository, the generator does not create another repository and
+does not set up the pre-commit hooks. With `--skip-install`, run `npm install`
+in the project later.
 
 ```text
 my-cap-project/
 ├── .devcontainer/devcontainer.json
 ├── .vscode/settings.json
-├── app/  db/  srv/                # from cds init
+├── app/  db/  srv/                # from cds init, plus a sample service
+├── test/                          # sample test
 ├── mta-ext/{dev,test,prod}.mtaext
-├── scripts/setup-azure-devops/    # if Azure DevOps is used
-├── .gitconfig.aliases  .gitattributes  .gitignore  .npmrc
+├── scripts/                       # personal HDI container script
+│   └── setup-azure-devops/        # if Azure DevOps is used
+├── .gitattributes  .gitignore  .npmrc
+├── .gitconfig.aliases             # if Azure DevOps is used
 ├── azure-pipelines.yaml           # if Azure DevOps is used
-├── eslint.config.mjs  prettier.config.mjs
-├── mta.yaml  package.json  tsconfig.json
+├── eslint.config.mjs  prettier.config.mjs  vitest.config.mjs
+├── mta.yaml  package.json  tsconfig.json  tsconfig.cdsbuild.json
 ```
 
-The generated project gets these npm scripts:
+The generated project gets these npm scripts, except those for a feature you
+left out (the HDI container scripts need HANA, `deploy-dev` needs MTA):
 
 | Script                                               | What it does                                               |
 | ---------------------------------------------------- | ---------------------------------------------------------- |
 | `npm start`                                          | Serve the CAP app (`cds-serve`)                            |
 | `npm run watch` / `hybrid`                           | `cds watch`, locally or with the `hybrid` profile          |
-| `npm test`                                           | Tests, added by the `test` feature of `cds init`           |
+| `npm test`                                           | Run the tests with Vitest and report coverage              |
 | `npm run lint` / `lint-fix` / `lint-quiet`           | ESLint, with fixes, or errors only                         |
 | `npm run format`                                     | Prettier                                                   |
 | `npm run build`                                      | Production CAP build                                       |
 | `npm run deploy-dev`                                 | Build and blue-green deploy to the dev space               |
 | `npm run create-ownHDI` / `deploy-ownHDI` / `ownHDI` | Create, deploy to and watch against your own HDI container |
 | `npm run coverage-report`                            | Serve the HTML coverage report                             |
-| `npm run git-config`                                 | Install the git aliases locally                            |
-| `npm run check-deps` / `upgrade-deps`                | Check or upgrade dependencies                              |
+| `npm run git-config`                                 | Install the git aliases locally, with Azure DevOps only    |
+| `npm run check-deps` / `upgrade-deps`                | Check or upgrade dependencies, where peers allow it        |
+
+`mta.yaml` turns HDI auto-undeploy off, and only `dev.mtaext` and `test.mtaext`
+turn it on. In production, a table that you remove from the model stays in the
+database with its data. To drop it there, list its file in `db/undeploy.json`.
+
+`npm run create-ownHDI` creates a container named after your Cloud Foundry user,
+such as `my-cap-project-db-jane-doe`, and refuses the name of the shared one.
 
 <a id="ui5"></a>
 
@@ -126,8 +148,14 @@ The generated project gets these npm scripts:
 Run it from the root of a CAP project. It finds the UI5 apps by their
 `app/<name>/ui5.yaml` and, in each app, adds `eslint.config.mjs`,
 `ui5lint.config.mjs`, lint scripts in `package.json`, and `tsconfig.json`
-settings that make the CAP-generated types available. It warns if it finds no
-apps. Standalone UI5 projects (without CAP) are not supported.
+settings that make the CAP-generated types available. `npm run lint` and
+`npm run ui5lint` in the app then check it. Apps with TypeScript sources get
+the TypeScript rules, all others the JavaScript rules. TypeScript 7 is replaced
+by 6, which is the newest version that typescript-eslint supports.
+
+It warns if it finds no apps, and stops without changing anything if a
+`package.json` or `tsconfig.json` has a syntax error. Standalone UI5 projects
+(without CAP) are not supported.
 
 <a id="devcontainer"></a>
 
@@ -136,11 +164,15 @@ apps. Standalone UI5 projects (without CAP) are not supported.
 Writes an image-based `.devcontainer/devcontainer.json` (no Dockerfile, no
 post-create script) with:
 
-- the base image from the [preset](#presets), `mcr.microsoft.com/devcontainers/base:debian` by default
+- the base image from the [preset](#presets), `mcr.microsoft.com/devcontainers/base:2-debian13` by default
 - Node.js, the Azure CLI, and the [cbs Dev Container Features](https://github.com/cbs-consulting/container-features)
   for the Cloud Foundry CLI, the CAP and Fiori tooling, TypeScript, and VS Code
   extensions and settings
-- MCP servers for CDS, UI5 and Fiori, preconfigured for VS Code
+- MCP servers for CDS, UI5 and Fiori, preconfigured for VS Code and pinned to a
+  release line, so a breaking release does not reach the project by itself
+
+The container is named after the customer and the project, followed by an id
+that differs for each folder, so two clones can be open at the same time.
 
 If you answer yes to **"Add private Azure DevOps npm feeds?"**, it asks for
 each feed's scope, organization, project and name and adds them to the
@@ -155,7 +187,8 @@ when it is created.
 Writes `scripts/setup-azure-devops/` with a `setup.sh` that uses the Azure CLI
 to create the `main` and `development` branches, set their review and merge
 policies and build validation, and create the pipeline from
-`azure-pipelines.yaml`. The settings are in `azure-devops.env`; answer no to
+`azure-pipelines.yaml` (or `azure-pipelines.yml`, if your project has that one).
+The settings are in `azure-devops.env`; answer no to
 "Use recommended best practices" to choose them yourself.
 
 ```sh
@@ -179,10 +212,10 @@ yo @cbs-consulting/btp --preset cbs
 BTP_GENERATOR_PRESET=./acme-preset.json yo @cbs-consulting/btp:devcontainer
 ```
 
-| Key                  | `default`                                     | `cbs`                                                     |
-| -------------------- | --------------------------------------------- | --------------------------------------------------------- |
-| `baseImage`          | `mcr.microsoft.com/devcontainers/base:debian` | `cbsgroupdocker/cbs-debian:latest` (needs `docker login`) |
-| `pipelineRepository` | empty (self-contained pipeline)               | `Central-Pipelines/central-cap-pipeline`                  |
+| Key                  | `default`                                         | `cbs`                                                     |
+| -------------------- | ------------------------------------------------- | --------------------------------------------------------- |
+| `baseImage`          | `mcr.microsoft.com/devcontainers/base:2-debian13` | `cbsgroupdocker/cbs-debian:latest` (needs `docker login`) |
+| `pipelineRepository` | empty (self-contained pipeline)                   | `Central-Pipelines/central-cap-pipeline`                  |
 
 A preset can also be a JSON file. Its keys override the `default` preset, and
 an unknown key stops the run, so a typo does not go unnoticed:
@@ -201,11 +234,10 @@ an unknown key stops the run, so a typo does not go unnoticed:
 asking. That is how CI and coding agents run the generator. A prompt without
 an answer takes its default, a wrong answer stops the run with the key's name,
 and a key that no prompt used is reported. Add `--force` to overwrite existing
-files without asking; the CAP generator always rewrites the `package.json`
-that `cds init` creates.
+files without asking. A new CAP project in an empty folder does not need it.
 
 ```sh
-yo @cbs-consulting/btp:cap --force --answers '{
+yo @cbs-consulting/btp:cap --answers '{
   "projectName": "Bookshop",
   "customerName": "Acme",
   "useAzureDevOps": true,
@@ -247,20 +279,20 @@ The generator is published to npm as
 following [semantic versioning](https://semver.org).
 [`CHANGELOG.md`](CHANGELOG.md) lists what changed in each release.
 
-Releases are made by the "Release" workflow in the Actions tab. It releases
-the tip of `main`, runs in the `npm` environment, and starts only after a
-maintainer approves the run. It then
+Releases are made by the "Release" workflow in the Actions tab, which is run
+twice for each release. The first run releases the tip of `main`:
 
 1. runs the lint checks and tests,
-2. requires a higher version in `package.json` than the latest one on npm,
-3. stages it on npm, with a provenance statement that ties the package to
-   this repository and commit, and
-4. publishes that commit as the GitHub release `v<version>`, with the
-   version's entry in `CHANGELOG.md` as the release notes.
+2. waits for a maintainer to approve the run (the `npm` environment),
+3. requires a higher version in `package.json` than the latest one on npm, and
+4. stages it on npm, with a provenance statement that ties the package to
+   this repository and commit.
 
 A staged version goes live, and becomes `@latest`, when a maintainer approves
-it with two-factor authentication. [DEVELOPMENT.md](DEVELOPMENT.md#publishing)
-describes the steps.
+it with two-factor authentication. The second run then publishes the commit
+npm was built from as the GitHub release `v<version>`, with the version's entry
+in `CHANGELOG.md` as the release notes.
+[DEVELOPMENT.md](DEVELOPMENT.md#publishing) describes the steps.
 
 ## 🛠️ Contributing
 
