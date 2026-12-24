@@ -8,7 +8,7 @@ version and the date. The tests fail while the version in `package.json` has
 no entry here, and the Release workflow publishes the entry as the GitHub
 release notes.
 
-## Unreleased
+## 1.7.0 - 2026-12-24
 
 - The CAP generator works without the `typescript` feature. It then creates a
   JavaScript project; before, `cds init` stopped with "Cannot mix Node.js and
