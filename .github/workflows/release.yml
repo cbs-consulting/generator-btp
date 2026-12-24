@@ -1,13 +1,16 @@
 name: Release
-# Stages the tip of main on npm, and publishes the GitHub release once that version is live.
-# Started by hand from the Actions tab on main, twice per release:
+# Stages the tip of main on npm and, once that version is live, publishes the GitHub release.
+# Started by hand from the Actions tab on main, once per release:
 #
-# 1. The first run lints and tests, then waits for a maintainer's approval (the "npm"
-#    environment, which only allows main) and stages the version on npm. The version goes
-#    live only when a maintainer approves it with 2FA: on npmjs.com (the package's staged
-#    versions) or with `npm stage approve <stage-id>`.
-# 2. The second run, after that approval, publishes the GitHub release for the commit npm
-#    has, even if main has moved on since.
+# 1. The run lints and tests, then waits for a maintainer's approval (the "npm" environment,
+#    which only allows main) and stages the version on npm.
+# 2. The version goes live only when a maintainer approves it with 2FA: on npmjs.com (the
+#    package's staged versions) or with `npm stage approve <stage-id>`. The run waits up to
+#    an hour for that, then publishes the GitHub release for the same commit.
+#
+# If the npm approval comes later than that, run the workflow again afterwards: it sees the
+# version on npm and only publishes the GitHub release, for the commit npm has, even if main
+# has moved on since.
 #
 # npm accepts the upload because this workflow is registered as the package's trusted
 # publisher on npmjs.com (package settings -> Trusted publishing: GitHub Actions,
@@ -121,18 +124,47 @@ jobs:
           fi
           echo "npm: ${LATEST:-(not published yet)} -> $VERSION"
       - name: Stage on npm
+        id: stage
         if: ${{ !inputs.dry_run && steps.check.outputs.skip != 'true' && steps.check.outputs.npm_done != 'true' }}
         env:
           NPM_TAG: ${{ steps.check.outputs.npm_tag }}
           VERSION: ${{ steps.check.outputs.version }}
         run: |
           npm stage publish --provenance --tag "$NPM_TAG"
-          echo "::notice::Version $VERSION is staged on npm. Approve it (npmjs.com -> the package -> staged versions, or npm stage approve <stage-id>), then run this workflow again to publish the GitHub release."
+          echo "::notice::Version $VERSION is staged on npm. Approve it on npmjs.com (the package -> staged versions) or with npm stage approve <stage-id>. This run waits up to an hour for that."
+      # Polls npm until the staged version is approved, so that one run does the whole release.
+      # It stays in this job, so the "npm" environment is not asked to approve a second time.
+      - name: Wait for the npm approval
+        id: wait
+        if: ${{ steps.stage.outcome == 'success' }}
+        timeout-minutes: 65
+        env:
+          VERSION: ${{ steps.check.outputs.version }}
+          WAIT_MINUTES: 60
+        run: |
+          NAME=$(node -p "require('./package.json').name")
+          SHA=$(git rev-parse HEAD)
+          DEADLINE=$(( $(date +%s) + WAIT_MINUTES * 60 ))
+          while [ "$(date +%s)" -lt "$DEADLINE" ]; do
+            PUBLISHED=$(npm view --prefer-online "$NAME@$VERSION" gitHead 2>/dev/null || true)
+            if [ -n "$PUBLISHED" ]; then
+              if [ "$PUBLISHED" != "$SHA" ]; then
+                echo "::error::npm has $VERSION from $PUBLISHED, not from $SHA, which this run staged."
+                exit 1
+              fi
+              echo "$VERSION is live on npm."
+              echo "approved=true" >> "$GITHUB_OUTPUT"
+              echo "sha=$SHA" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            sleep 30
+          done
+          echo "::warning::$VERSION was not approved on npm within $WAIT_MINUTES minutes. Approve it, then run this workflow again to publish the GitHub release."
       - name: Publish the GitHub release
-        if: ${{ !inputs.dry_run && steps.check.outputs.npm_done == 'true' }}
+        if: ${{ !inputs.dry_run && (steps.check.outputs.npm_done == 'true' || steps.wait.outputs.approved == 'true') }}
         env:
           GH_TOKEN: ${{ github.token }}
-          SHA: ${{ steps.check.outputs.sha }}
+          SHA: ${{ steps.check.outputs.sha || steps.wait.outputs.sha }}
           VERSION: ${{ steps.check.outputs.version }}
           PRERELEASE: ${{ steps.check.outputs.prerelease == 'true' }}
         run: |

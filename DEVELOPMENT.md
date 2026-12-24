@@ -435,9 +435,13 @@ Releases are made by hand with the "Release" workflow in the Actions tab
    checks.
 4. Approve the staged version with two-factor authentication, on npmjs.com
    under the package's staged versions or with `npm stage approve <stage-id>`.
-   It goes live and becomes `@latest`.
-5. Run the Release workflow again and approve it. It publishes the GitHub
-   release `v<version>`, with the changelog entry as notes, for the commit npm
+   It goes live and becomes `@latest`. The workflow run waits for this for up
+   to an hour, then publishes the GitHub release `v<version>`, with the
+   changelog entry as notes, for the same commit. That needs no further
+   approval.
+5. Only if you approved on npm after the run gave up waiting (it ends with a
+   warning): run the Release workflow again and approve it. It sees the
+   version on npm and only publishes the GitHub release, for the commit npm
    was built from, even if `main` has moved on.
 
 A version with a suffix, such as `1.7.0-beta.1`, is a pre-release: npm gets it
