@@ -556,7 +556,7 @@ same lint and format checks on every pull request.
 4. Run `npm test` and `npm run lint` (the pre-commit hook lints and formats staged files)
 5. Open a pull request against `main`
 
-Pull requests need two checks: **Test features** (lint, the tests on every
+Pull requests need two checks: **Test** (lint, the tests on every
 Node version and the devcontainer validation) and **Changelog entry**. They
 have the same names as in the other cbs-consulting repositories, so one branch
 ruleset fits them all.
@@ -567,8 +567,8 @@ of `main` and the pull requests queued ahead of it, and merges it when the
 checks pass there too. You don't have to update your branch with `main`
 first.
 
-Dependabot's minor and patch updates are approved and queued automatically
-once their checks pass; major updates wait for a maintainer.
+A maintainer adds Dependabot's updates to the merge queue once their checks
+pass. Nothing merges on its own.
 
 Commit messages are free-form; describe what changed and why. The changelog,
 not the commit history, is what users read.

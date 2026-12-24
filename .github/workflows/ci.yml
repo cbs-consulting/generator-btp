@@ -26,7 +26,7 @@ jobs:
       - run: npm run lint
       - run: npm run format:check
   test:
-    name: Test features (Node ${{ matrix.node }})
+    name: Test (Node ${{ matrix.node }})
     runs-on: ubuntu-latest
     strategy:
       matrix:
@@ -64,7 +64,7 @@ jobs:
     # so the rule does not have to list each job or Node version. always() makes it run,
     # and fail, when a job fails or is cancelled; a skipped required check would count as
     # passing.
-    name: Test features
+    name: Test
     needs: [lint, test, devcontainer]
     if: always()
     runs-on: ubuntu-latest
