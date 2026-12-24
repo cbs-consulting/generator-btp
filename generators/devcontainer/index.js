@@ -20,10 +20,42 @@ export function deriveTokenVar(organization) {
   return `PAT_${organization.toUpperCase().replace(/[^A-Z0-9]/g, "_")}`;
 }
 
-export function buildFeedEntry({ scope, organization, project, feed }) {
-  const registryUrl = `https://pkgs.dev.azure.com/${organization}/${project}/_packaging/${feed}/npm/registry/`;
+// Trims a feed value and decodes it, so a name copied from an Azure DevOps URL
+// ("Book%20Shop") means the same as the name itself.
+function cleanFeedValue(value) {
+  const trimmed = value.trim();
+  try {
+    return decodeURIComponent(trimmed);
+  } catch {
+    return trimmed;
+  }
+}
+
+// The npm-feeds feature splits its feeds at ";" and the parts of a feed at "|",
+// so the values must not contain them. The questions below refuse both, and
+// names with spaces are encoded for the URL.
+export function buildFeedEntry(feedAnswers) {
+  const [scope, organization, project, feed] = [
+    feedAnswers.scope,
+    feedAnswers.organization,
+    feedAnswers.project,
+    feedAnswers.feed,
+  ].map(cleanFeedValue);
+  const registryUrl = `https://pkgs.dev.azure.com/${organization}/${encodeURIComponent(project)}/_packaging/${encodeURIComponent(feed)}/npm/registry/`;
   const tokenVar = deriveTokenVar(organization);
   return `${scope}|${registryUrl}|${tokenVar}`;
+}
+
+// Characters that Azure DevOps does not allow in project and feed names.
+const INVALID_NAME_CHARACTERS = /[\\/:*?"'<>|;#$%&{},+=[\]@~]/;
+
+function validateFeedName(label, value) {
+  const name = cleanFeedValue(value);
+  if (name.length === 0) {
+    return `${label} must not be empty`;
+  }
+  const invalid = INVALID_NAME_CHARACTERS.exec(name);
+  return invalid ? `${label} must not contain ${invalid[0]}` : true;
 }
 
 const FEED_QUESTIONS = [
@@ -32,9 +64,13 @@ const FEED_QUESTIONS = [
     name: "scope",
     message: "npm scope (e.g. @myorg):",
     validate(v) {
-      return v.startsWith("@") && v.length > 1
+      const scope = v.trim();
+      if (!scope.startsWith("@") || scope.length === 1) {
+        return "Scope must start with @";
+      }
+      return /^@[a-z0-9_.~-]+$/i.test(scope)
         ? true
-        : "Scope must start with @";
+        : "Scope must be a single npm scope, such as @myorg";
     },
   },
   {
@@ -42,7 +78,13 @@ const FEED_QUESTIONS = [
     name: "organization",
     message: "Azure DevOps organization:",
     validate(v) {
-      return v.trim().length > 0 ? true : "Organization must not be empty";
+      const organization = v.trim();
+      if (organization.length === 0) {
+        return "Organization must not be empty";
+      }
+      return /^[a-z0-9-]+$/i.test(organization)
+        ? true
+        : "Organization must be its name only, with letters, digits and hyphens";
     },
   },
   {
@@ -50,7 +92,7 @@ const FEED_QUESTIONS = [
     name: "project",
     message: "Azure DevOps project:",
     validate(v) {
-      return v.trim().length > 0 ? true : "Project must not be empty";
+      return validateFeedName("Project", v);
     },
   },
   {
@@ -58,7 +100,7 @@ const FEED_QUESTIONS = [
     name: "feed",
     message: "Azure DevOps feed name:",
     validate(v) {
-      return v.trim().length > 0 ? true : "Feed name must not be empty";
+      return validateFeedName("Feed name", v);
     },
   },
 ];

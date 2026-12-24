@@ -61,6 +61,21 @@ release notes.
   push a branch that is not on the remote yet.
 - `npm run coverage-report` opens the report, and Vitest no longer warns about
   its config file, which is now `vitest.config.mjs`.
+- `npm run lint` and `npm run ui5lint` work in UI5 apps. Before, both stopped
+  with an import error. Run the UI5 generator again to repair an existing app.
+- The UI5 generator gives JavaScript apps the JavaScript lint rules, and no
+  longer creates a `tsconfig.json` in them.
+- The UI5 generator installs TypeScript 6 in apps that use version 7, which
+  typescript-eslint does not support yet. Before, `npm install` failed.
+- The UI5 generator keeps the comments in `tsconfig.json`, and removes a
+  `rootDir` that hides the CAP types from the app.
+- The UI5 generator no longer reports success when it finds no apps.
+- A `package.json` or `tsconfig.json` with a syntax error stops the run. Before,
+  it counted as empty and could be overwritten.
+- npm feed values are trimmed and checked, and project names with spaces work.
+- Two clones of a project can have their dev containers open at the same time.
+  The default base image is pinned to Debian 13, and the MCP servers to a
+  release line.
 
 ## 1.6.0 - 2026-11-26
 

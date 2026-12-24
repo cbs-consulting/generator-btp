@@ -93,10 +93,18 @@ describe("generator-btp:devcontainer", () => {
       it("should use image key instead of build.dockerfile", () => {
         const devcontainer = readJsonC(".devcontainer/devcontainer.json");
         expect(devcontainer.image).toBe(
-          "mcr.microsoft.com/devcontainers/base:debian",
+          "mcr.microsoft.com/devcontainers/base:2-debian13",
         );
         expect(devcontainer.build).toBeUndefined();
         expect(devcontainer.postCreateCommand).toBeUndefined();
+      });
+
+      it("should pin the MCP servers to a release line", () => {
+        const { servers } = readJsonC(".devcontainer/devcontainer.json")
+          .customizations.vscode.mcp;
+        for (const { args } of Object.values(servers)) {
+          expect(args[1]).toMatch(/^@[^@]+@\d+(\.\d+)*$/);
+        }
       });
 
       it("should include all required features", () => {
@@ -349,6 +357,51 @@ describe("generator-btp:devcontainer", () => {
       ).rejects.toThrow(
         '--answers "npmFeeds[0]": "scope" is not valid: Scope must start with @',
       );
+    });
+  });
+
+  describe("npm feed values", () => {
+    const run = (feed) =>
+      helpers.run(join(__dirname, "../index.js")).withOptions({
+        skipInstall: true,
+        answers: JSON.stringify({
+          npmFeeds: [
+            {
+              scope: "@myorg",
+              organization: "myorg",
+              project: "shared",
+              feed: "npm",
+              ...feed,
+            },
+          ],
+        }),
+      });
+
+    it.each([
+      [{ scope: "@my org" }, "single npm scope"],
+      [{ scope: "@a|@b" }, "single npm scope"],
+      [{ organization: "https://dev.azure.com/myorg" }, "its name only"],
+      [{ project: "a;b" }, "Project must not contain ;"],
+      [{ project: "a%3Bb" }, "Project must not contain ;"],
+      [{ feed: "a|b" }, "Feed name must not contain |"],
+      [{ feed: " " }, "Feed name must not be empty"],
+    ])("refuses %j", async (feed, message) => {
+      await expect(run(feed)).rejects.toThrow(message);
+    });
+
+    it("trims values and encodes names with spaces for the URL", () => {
+      const expected =
+        "@myorg|https://pkgs.dev.azure.com/myorg/Book%20Shop/_packaging/npm/npm/registry/|PAT_MYORG";
+      for (const project of [" Book Shop ", "Book%20Shop"]) {
+        expect(
+          buildFeedEntry({
+            scope: " @myorg",
+            organization: "myorg ",
+            project,
+            feed: " npm ",
+          }),
+        ).toBe(expected);
+      }
     });
   });
 

@@ -164,7 +164,7 @@ Requirements:
   on the Docker-enabled `ubuntu-latest` host (`devcontainer` job in
   [.github/workflows/ci.yml](.github/workflows/ci.yml)).
 - **No registry login.** The test uses the `default` preset, whose base image
-  (`mcr.microsoft.com/devcontainers/base:debian`) and the
+  (`mcr.microsoft.com/devcontainers/base:2-debian13`) and the
   `ghcr.io/cbs-consulting/container-features/*` features are all public. To test
   the `cbs` preset's private image instead, `docker login` and run
   `BTP_GENERATOR_PRESET=cbs npm run test:devcontainer`.
@@ -395,6 +395,10 @@ const addPkg = readJsonC(srcPath, {});
 // Merge with custom array union strategy
 const mergedPkg = mergewith({}, destPkg, addPkg, mergeArray);
 ```
+
+A missing file gives the defaults. A file with a syntax error throws, so that
+it is never overwritten. To keep the comments of a file, change the parsed
+object in place and write it with `writeJsonC`; a merged copy loses them.
 
 **Merge Strategy**:
 - Arrays are unioned (duplicates removed)

@@ -147,8 +147,14 @@ such as `my-cap-project-db-jane-doe`, and refuses the name of the shared one.
 Run it from the root of a CAP project. It finds the UI5 apps by their
 `app/<name>/ui5.yaml` and, in each app, adds `eslint.config.mjs`,
 `ui5lint.config.mjs`, lint scripts in `package.json`, and `tsconfig.json`
-settings that make the CAP-generated types available. It warns if it finds no
-apps. Standalone UI5 projects (without CAP) are not supported.
+settings that make the CAP-generated types available. `npm run lint` and
+`npm run ui5lint` in the app then check it. Apps with TypeScript sources get
+the TypeScript rules, all others the JavaScript rules. TypeScript 7 is replaced
+by 6, which is the newest version that typescript-eslint supports.
+
+It warns if it finds no apps, and stops without changing anything if a
+`package.json` or `tsconfig.json` has a syntax error. Standalone UI5 projects
+(without CAP) are not supported.
 
 <a id="devcontainer"></a>
 
@@ -157,11 +163,15 @@ apps. Standalone UI5 projects (without CAP) are not supported.
 Writes an image-based `.devcontainer/devcontainer.json` (no Dockerfile, no
 post-create script) with:
 
-- the base image from the [preset](#presets), `mcr.microsoft.com/devcontainers/base:debian` by default
+- the base image from the [preset](#presets), `mcr.microsoft.com/devcontainers/base:2-debian13` by default
 - Node.js, the Azure CLI, and the [cbs Dev Container Features](https://github.com/cbs-consulting/container-features)
   for the Cloud Foundry CLI, the CAP and Fiori tooling, TypeScript, and VS Code
   extensions and settings
-- MCP servers for CDS, UI5 and Fiori, preconfigured for VS Code
+- MCP servers for CDS, UI5 and Fiori, preconfigured for VS Code and pinned to a
+  release line, so a breaking release does not reach the project by itself
+
+The container is named after the customer and the project, followed by an id
+that differs for each folder, so two clones can be open at the same time.
 
 If you answer yes to **"Add private Azure DevOps npm feeds?"**, it asks for
 each feed's scope, organization, project and name and adds them to the
@@ -200,10 +210,10 @@ yo @cbs-consulting/btp --preset cbs
 BTP_GENERATOR_PRESET=./acme-preset.json yo @cbs-consulting/btp:devcontainer
 ```
 
-| Key                  | `default`                                     | `cbs`                                                     |
-| -------------------- | --------------------------------------------- | --------------------------------------------------------- |
-| `baseImage`          | `mcr.microsoft.com/devcontainers/base:debian` | `cbsgroupdocker/cbs-debian:latest` (needs `docker login`) |
-| `pipelineRepository` | empty (self-contained pipeline)               | `Central-Pipelines/central-cap-pipeline`                  |
+| Key                  | `default`                                         | `cbs`                                                     |
+| -------------------- | ------------------------------------------------- | --------------------------------------------------------- |
+| `baseImage`          | `mcr.microsoft.com/devcontainers/base:2-debian13` | `cbsgroupdocker/cbs-debian:latest` (needs `docker login`) |
+| `pipelineRepository` | empty (self-contained pipeline)                   | `Central-Pipelines/central-cap-pipeline`                  |
 
 A preset can also be a JSON file. Its keys override the `default` preset, and
 an unknown key stops the run, so a typo does not go unnoticed:

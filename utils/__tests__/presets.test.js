@@ -15,7 +15,7 @@ describe("resolvePreset", () => {
 
   it("uses the public base image by default", () => {
     expect(resolvePreset("default").baseImage).toBe(
-      "mcr.microsoft.com/devcontainers/base:debian",
+      "mcr.microsoft.com/devcontainers/base:2-debian13",
     );
   });
 
