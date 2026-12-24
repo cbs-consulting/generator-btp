@@ -556,7 +556,7 @@ same lint and format checks on every pull request.
 4. Run `npm test` and `npm run lint` (the pre-commit hook lints and formats staged files)
 5. Open a pull request against `main`
 
-Pull requests need two checks: **Test features** (lint, the tests on every
+Pull requests need two checks: **Test** (lint, the tests on every
 Node version and the devcontainer validation) and **Changelog entry**. They
 have the same names as in the other cbs-consulting repositories, so one branch
 ruleset fits them all.
