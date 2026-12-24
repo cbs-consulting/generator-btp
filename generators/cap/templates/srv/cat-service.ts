@@ -1,7 +1,7 @@
 import cds from "@sap/cds";
 
 export class CatalogService extends cds.ApplicationService {
-  override init() {
+  <% if (features.typescript) { %>override <% } %>init() {
     return super.init();
   }
 }

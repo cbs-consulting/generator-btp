@@ -3,7 +3,7 @@ import fs from "node:fs";
 import { join, resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import Generator from "yeoman-generator";
-import { normalizeName } from "../../utils/naming.js";
+import { normalizeName, validateName } from "../../utils/naming.js";
 import { presetFor, registerPresetOption } from "../../utils/presets.js";
 import { copyTemplateTree } from "../../utils/templates.js";
 import {
@@ -107,7 +107,7 @@ async function npmFeedsFromAnswers(generator) {
   return feedEntries.join(";");
 }
 
-async function promptNpmFeeds(generator) {
+export async function promptNpmFeeds(generator) {
   if (hasProvidedAnswers(generator)) {
     return npmFeedsFromAnswers(generator);
   }
@@ -178,24 +178,14 @@ export default class extends Generator {
         type: "input",
         name: "projectName",
         message: "Enter the project name:",
-        validate(sInput) {
-          if (sInput.length > 0) {
-            return true;
-          }
-          return "Project name must not be empty.";
-        },
+        validate: validateName("Project name"),
         default: "My Project",
       },
       {
         type: "input",
         name: "customerName",
         message: "Enter the customer's name:",
-        validate(sInput) {
-          if (sInput.length > 0) {
-            return true;
-          }
-          return "Customer name must not be empty.";
-        },
+        validate: validateName("Customer name"),
         default: "My Customer",
       },
     );

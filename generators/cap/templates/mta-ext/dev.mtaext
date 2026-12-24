@@ -3,7 +3,9 @@ _schema-version: 3.3.0
 extends: <%= projectNameNormalized %>
 
 parameters:
+<% if (features.hana) { -%>
     schema: <%= dbSchema %>_DEV
+<% } -%>
     ram: 768M
     diskQuota: 512M
     maxOldSpaceSize: 536

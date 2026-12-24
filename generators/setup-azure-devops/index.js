@@ -2,7 +2,7 @@ import chalk from "chalk";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import Generator from "yeoman-generator";
-import { normalizeName } from "../../utils/naming.js";
+import { normalizeName, validateName } from "../../utils/naming.js";
 import { copyTemplateTree } from "../../utils/templates.js";
 import {
   applyBestPracticeDefaults,
@@ -35,12 +35,7 @@ export default class extends Generator {
         type: "input",
         name: "projectName",
         message: "Enter the project name:",
-        validate(sInput) {
-          if (sInput.length > 0) {
-            return true;
-          }
-          return "Project name must not be empty.";
-        },
+        validate: validateName("Project name"),
         default: "My Project",
       },
       azureRepoUrlPrompt(),

@@ -95,7 +95,7 @@ describe("generator-btp:cap", () => {
       customerName: "Custom Customer",
       dbSchema: null,
       useAzureDevOps: false,
-      cdsFeatures: ["typescript", "hana", "xsuaa"],
+      cdsFeatures: ["typescript", "mta", "hana", "xsuaa"],
       expectedProjectNormalized: "custom-features-project",
       expectedCustomerNormalized: "custom-customer",
       expectedDbSchema: "CUSTOM_FEATURES_PROJECT",
@@ -283,7 +283,7 @@ describe("generator-btp:cap", () => {
 
         // Check MTA description uses original project name
         const mtaDescRegex = new RegExp(
-          `description:\\s*MTA for ${projectName.replace(/\s+/g, "\\s+")}`,
+          `description:\\s*"MTA for ${projectName.replace(/\s+/g, "\\s+")}`,
         );
         assert.fileContent("mta.yaml", mtaDescRegex);
 
@@ -469,7 +469,7 @@ describe("generator-btp:cap", () => {
       const { runResult, spawnCalls } = await runWithInstall(["typescript"]);
       runResult.restore();
       const devInstall = spawnCalls.find(
-        (call) => call.command === "npm" && call.args.includes("--save-dev"),
+        (call) => call.command === "npm" && call.args[0] === "install",
       );
       expect(devInstall.args).toContain("typescript-eslint");
       expect(devInstall.args).toContain("vitest");
@@ -478,9 +478,21 @@ describe("generator-btp:cap", () => {
       ).toHaveLength(1);
     }, 30000);
 
+    it("should install everything with a single npm command", async () => {
+      const { runResult, spawnCalls } = await runWithInstall(["typescript"]);
+      runResult.restore();
+      const installs = spawnCalls.filter((call) => call.command === "npm");
+      expect(installs).toHaveLength(1);
+      expect(installs[0].args).toContainEqual(
+        expect.stringMatching(/^@sap\/cds(@|$)/),
+      );
+      // Keeps Yeoman from running `npm install` once more.
+      expect(runResult.generator.features.customInstallTask).toBe(true);
+    }, 30000);
+
     it("should explain how to recover when npm install fails", async () => {
       await expect(runWithInstall(["typescript"], true)).rejects.toThrow(
-        /run the failed npm install command there again/,
+        /see its output above.*run `npm install` and `npx simple-git-hooks` there/,
       );
     }, 30000);
   });
@@ -512,8 +524,9 @@ describe("generator-btp:cap", () => {
       const cdsInit = spawnCalls.find((call) => call.command === "cds");
       expect(cdsInit.args).toEqual([
         "init",
+        "no-db-project",
         "--add",
-        "typescript,tiny-sample,test,sqlite",
+        "typescript,sqlite,tiny-sample,test",
       ]);
     }, 30000);
   });
@@ -525,7 +538,7 @@ describe("generator-btp:cap", () => {
         projectName: "Chmod Project",
         customerName: "Test Customer",
         dbSchema: "CHMOD_PROJECT",
-        cdsFeatures: ["typescript", "sqlite"],
+        cdsFeatures: ["typescript", "hana"],
         useAzureDevOps,
       };
       if (useAzureDevOps) {

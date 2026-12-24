@@ -1,6 +1,6 @@
 {
-  "name": "<%= customerName %> - <%= projectName %>",
-  "image": "<%= baseImage %>",
+  "name": <%- JSON.stringify(`${customerName} - ${projectName}`) %>,
+  "image": <%- JSON.stringify(baseImage) %>,
   "runArgs": [
     "--name=<%= customerNameNormalized %>.<%= projectNameNormalized %>"
   ],

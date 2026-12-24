@@ -65,4 +65,15 @@ describe("detailedAzureDevOpsPrompts", () => {
     expect(byName.mainBranch).toBeDefined();
     expect(byName.devAllowNoFastForward).toBeDefined();
   });
+
+  it("takes only whole numbers as the number of reviewers", () => {
+    const { validate } = detailedAzureDevOpsPrompts("my-project").find(
+      ({ name }) => name === "minReviewers",
+    );
+
+    expect(validate(0)).toBe(true);
+    expect(validate(2)).toBe(true);
+    expect(validate(1.5)).toMatch(/whole number/);
+    expect(validate(-1)).toMatch(/whole number/);
+  });
 });

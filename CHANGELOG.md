@@ -8,6 +8,38 @@ version and the date. The tests fail while the version in `package.json` has
 no entry here, and the Release workflow publishes the entry as the GitHub
 release notes.
 
+## Unreleased
+
+- The CAP generator works without the `typescript` feature. It then creates a
+  JavaScript project; before, `cds init` stopped with "Cannot mix Node.js and
+  Java".
+- `mta.yaml`, the MTA extensions, the pipeline, the ESLint and Vitest configs,
+  the sample handler, the sample test and the npm scripts match the CDS
+  features you choose. Before, they always assumed HANA, XSUAA, the HTML5
+  repository and TypeScript. `ias` and `ams` get their services and bindings.
+- Project names with umlauts, `&`, quotes or colons give valid package, service
+  and schema names: "Müller & Söhne" becomes `mueller-soehne`. A name without
+  any letter or digit is refused, and the CAP generator shows the technical
+  name it uses.
+- The output of `cds`, `npm` and `git` is shown, and a missing command is named
+  together with how to install it. Before, a failure only gave an exit code.
+- A new CAP project no longer asks to overwrite the files `cds init` has just
+  written, so `--force` is not needed for it.
+- With `--skip-install`, `package.json` lists all tools, so a later
+  `npm install` completes the project. The next steps mention it.
+- The CAP generator accepts a target folder whose name is not a valid package
+  name, such as "My Project".
+- `--answers` refuses unknown CDS features, `null` and a `minReviewers` that is
+  not a whole number, and a preset file is checked for wrong types.
+- The CAP generator refuses a folder that already has a project in it, before
+  it changes anything. Inside another git repository it creates no nested one
+  and leaves the hooks of the outer one alone.
+- The CAP generator can add private npm feeds to the dev container, like the
+  dev container generator (`npmFeeds` in `--answers`).
+- The CAP generator runs `npm install` once instead of three times.
+- `http` is left out without `tiny-sample`, since `cds init` fails on it in a
+  project that has no service.
+
 ## 1.6.0 - 2026-11-26
 
 - Includes the changes of 1.5.0, which was not published to npm.

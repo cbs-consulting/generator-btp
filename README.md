@@ -78,17 +78,27 @@ the project's own dev container.
 Runs `cds init` with the CDS features you choose (TypeScript, MTA, XSUAA, HANA,
 SQLite, HTML5 repo, sample content, HTTP, tests; all selected by default; AMS
 and IAS are available but not selected) and
-then adds:
+then adds the following. The files match the features: without TypeScript you
+get a JavaScript project, and `mta.yaml` only has the services you chose.
 
 - ESLint and Prettier, configured through [`@cbs-consulting/tools`](https://www.npmjs.com/package/@cbs-consulting/tools)
 - pre-commit hooks (`simple-git-hooks` + `lint-staged`) that lint, format and test
-- `mta.yaml` with extensions for dev, test and prod in `mta-ext/`
+- `mta.yaml` with extensions for dev, test and prod in `mta-ext/`, with the MTA feature
 - git aliases for ticket-based branches and pull requests (`.gitconfig.aliases`)
-- the [dev container](#devcontainer), always
+- the [dev container](#devcontainer), always, with [private npm feeds](#devcontainer) if you need them
 - the [Azure DevOps setup](#azure-devops) and an `azure-pipelines.yaml`, if you
   use Azure DevOps. Without a shared pipeline repository, the pipeline lints,
   tests and builds the MTA archive on its own and publishes it as the `mta`
   artifact. With one, it uses that repository's `cap-pipeline.yml` template.
+
+Two features depend on others: `test` adds `sqlite`, and `http` is left out
+without the sample content, because it needs a service. The generator says so
+when it changes your choice.
+
+The folder you choose must not have a project in it yet. In a folder of an
+existing git repository, the generator does not create another repository and
+does not set up the pre-commit hooks. With `--skip-install`, run `npm install`
+in the project later.
 
 ```text
 my-cap-project/
@@ -100,10 +110,11 @@ my-cap-project/
 ├── .gitconfig.aliases  .gitattributes  .gitignore  .npmrc
 ├── azure-pipelines.yaml           # if Azure DevOps is used
 ├── eslint.config.mjs  prettier.config.mjs
-├── mta.yaml  package.json  tsconfig.json
+├── mta.yaml  package.json  tsconfig.json  vitest.config.mjs
 ```
 
-The generated project gets these npm scripts:
+The generated project gets these npm scripts, except those for a feature you
+left out (the HDI container scripts need HANA, `deploy-dev` needs MTA):
 
 | Script                                               | What it does                                               |
 | ---------------------------------------------------- | ---------------------------------------------------------- |
@@ -201,11 +212,10 @@ an unknown key stops the run, so a typo does not go unnoticed:
 asking. That is how CI and coding agents run the generator. A prompt without
 an answer takes its default, a wrong answer stops the run with the key's name,
 and a key that no prompt used is reported. Add `--force` to overwrite existing
-files without asking; the CAP generator always rewrites the `package.json`
-that `cds init` creates.
+files without asking. A new CAP project in an empty folder does not need it.
 
 ```sh
-yo @cbs-consulting/btp:cap --force --answers '{
+yo @cbs-consulting/btp:cap --answers '{
   "projectName": "Bookshop",
   "customerName": "Acme",
   "useAzureDevOps": true,

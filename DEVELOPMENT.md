@@ -15,6 +15,7 @@ This guide explains how to develop and test the cbs Best Practice Generator.
 │   │       └── index.test.js
 │   ├── cap/
 │   │   ├── index.js                      # CAP project generator
+│   │   ├── features.js                   # What the chosen CDS features change
 │   │   ├── dependencies.json             # npm dependencies to install
 │   │   ├── additions/                    # Files to merge into existing files
 │   │   │   ├── package.json
@@ -28,7 +29,7 @@ This guide explains how to develop and test the cbs Best Practice Generator.
 │   │   │   ├── _.npmrc
 │   │   │   ├── eslint.config.mjs
 │   │   │   ├── prettier.config.mjs
-│   │   │   ├── vitest.config.ts
+│   │   │   ├── vitest.config.mjs
 │   │   │   ├── mta.yaml
 │   │   │   ├── azure-pipelines.yaml
 │   │   │   ├── mta-ext/
@@ -40,7 +41,9 @@ This guide explains how to develop and test the cbs Best Practice Generator.
 │   │   │   └── test/
 │   │   │       └── CatalogService.test.ts
 │   │   └── __tests__/
-│   │       └── index.test.js
+│   │       ├── index.test.js
+│   │       ├── features.test.js          # Every feature on its own (cds and npm mocked)
+│   │       └── javascript.test.js        # A real project without TypeScript
 │   ├── ui5/
 │   │   ├── index.js                      # UI5 best practices generator
 │   │   ├── dependencies.json
@@ -236,8 +239,16 @@ In the generator's `index.js`:
 
 1. **Add prompts** in the `initializing()` or `prompting()` method
 2. **Process templates** in the `writing()` method
-3. **Install dependencies** in the `install()` method (reads from dependencies.json)
+3. **Install dependencies** in the `install()` method (reads from dependencies.json).
+   The CAP generator also writes them to `package.json`, so that
+   `--skip-install` leaves a complete project
 4. **Post-generation tasks** in the `end()` method
+
+The CAP generator's files depend on the CDS features. Everything that decides
+this is in [`generators/cap/features.js`](generators/cap/features.js): the
+arguments of `cds init`, the templates to skip, and the dependencies and
+scripts to leave out. Templates read the choice from `features`. Templates with
+a `.ts` ending are written as `.js` in a project without TypeScript.
 
 A generator that prompts calls `registerAnswersOption(this)` in its
 constructor and `warnUnusedAnswers(this)` after its last prompt, so that
@@ -341,6 +352,7 @@ Variables from prompts are available via `this.answers`:
 - `projectName`, `projectNameNormalized`
 - `customerName`, `customerNameNormalized`
 - `dbSchema`
+- `features`: `typescript`, `mta`, `xsuaa`, `ias`, `ams`, `hana`, `html5Repo`, `sample`, `test` (booleans)
 - `useAzureDevOps`
 - `azureRepoUrl`, `azureDevOpsOrgUrl`, `azureProjectName`, `repoName`
 - Branch policy and merge strategy settings

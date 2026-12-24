@@ -72,6 +72,20 @@ describe("resolvePreset", () => {
       );
     });
 
+    it.each([
+      ["null", /must contain a JSON object/],
+      ["[]", /must contain a JSON object/],
+      ['{"baseImage": 123}', /"baseImage".*must be a string/],
+      [
+        '{"pipelineRepository": null}',
+        /"pipelineRepository".*must be a string/,
+      ],
+      ['{"baseImage": " "}', /"baseImage".*must not be empty/],
+    ])("rejects %s", (content, message) => {
+      fs.writeFileSync(join(dir, "wrong.json"), content);
+      expect(() => resolvePreset("wrong.json", dir)).toThrow(message);
+    });
+
     it("rejects a missing file", () => {
       expect(() => resolvePreset("missing.json", dir)).toThrow(
         /Cannot read preset file/,

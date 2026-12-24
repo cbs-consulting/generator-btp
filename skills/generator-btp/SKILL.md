@@ -68,13 +68,14 @@ its default and when it is asked. The decisions that matter:
 
 - **Names.** Project and customer name; they become the package name, the dev container name
   and, for CAP, the database schema.
-- **CDS features** (`cap`). All are selected by default except `ams` and `ias`.
+- **CDS features** (`cap`). All are selected by default except `ams` and `ias`. Without
+  `typescript`, the project is in JavaScript.
 - **Azure DevOps.** Whether the project uses it, and the repository URL
   (`https://dev.azure.com/ORG/PROJECT/_git/REPO`). Never make up a URL: ask for it.
 - **Pipeline** (`cap` with Azure DevOps). Self-contained, or a template from a shared pipeline
   repository (`PROJECT/REPOSITORY`).
 - **Branch policies.** The recommended defaults, or custom branches, reviewers and merge types.
-- **Private npm feeds** (`devcontainer` only). Scope, organization, project and feed per feed.
+- **Private npm feeds** (`cap` and `devcontainer`). Scope, organization, project and feed per feed.
 - **Preset.** People at cbs usually want `--preset cbs`: the cbs base image (needs
   `docker login`) and the shared cbs pipeline. Everyone else uses the default. A preset can also
   be a JSON file; the README's "Presets" section explains it.
@@ -102,16 +103,17 @@ JSON
 yo @cbs-consulting/btp:cap --answers "$answers" --force
 ```
 
-- `--force` is needed: the CAP generator rewrites the `package.json` that `cds init` just
-  created, and the other generators merge into existing files. Without it, `yo` stops at an
-  "Overwrite?" prompt.
+- `--force` answers the "Overwrite?" prompts of `yo` with yes. `ui5`, `devcontainer` and
+  `setup-azure-devops` need it because they merge into existing files; `cap` needs it only if
+  the folder has files of its own, such as a README.
 - Add `--preset cbs` (or `--preset <file.json>`) if the user chose a preset.
-- Add `--skip-install` only if the user does not want `npm install` to run now.
+- Add `--skip-install` only if the user does not want `npm install` to run now. They run it
+  themselves in the project later.
 - `cap` runs `cds init` and `npm install` and can take a few minutes. Allow for that in your
   command timeout.
 - Prompts without an answer take their default. A wrong answer stops the run with a message
   that names the key, for example `--answers: "azureRepoUrl" is not valid: ...`. Fix that key and
-  run again. If `cap` failed after `cds init`, the target folder holds a half-made project;
+  run again. `cap` refuses a folder that already has a project. If `cap` failed after `cds init`, the target folder holds a half-made project;
   ask the user before you delete it.
 - A line `--answers: no prompt used "..."` means a key was misspelled or does not apply. Check it.
 

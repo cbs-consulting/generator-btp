@@ -90,7 +90,9 @@ export function detailedAzureDevOpsPrompts(defaultPipelineName) {
       message: "Minimum number of reviewers required for PRs to main:",
       default: 1,
       validate(input) {
-        return input >= 0 ? true : "Must be 0 or greater";
+        return Number.isInteger(input) && input >= 0
+          ? true
+          : "Must be a whole number, 0 or greater";
       },
     },
     {
