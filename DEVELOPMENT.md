@@ -31,7 +31,6 @@ This guide explains how to develop and test the cbs Best Practice Generator.
 │   │   │   ├── prettier.config.mjs
 │   │   │   ├── tsconfig.cdsbuild.json    # used by `cds build`
 │   │   │   ├── vitest.config.mjs
-│   │   │   ├── vitest.config.ts
 │   │   │   ├── scripts/
 │   │   │   │   └── create-own-hdi-container.sh
 │   │   │   ├── mta.yaml

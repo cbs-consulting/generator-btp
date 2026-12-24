@@ -77,8 +77,8 @@ the project's own dev container.
 
 Runs `cds init` with the CDS features you choose (TypeScript, MTA, XSUAA, HANA,
 SQLite, HTML5 repo, sample content, HTTP, tests; all selected by default; AMS
-and IAS are available but not selected) and
-then adds the following. The files match the features: without TypeScript you
+and IAS are available but not selected) and then
+adds the following. The files match the features: without TypeScript you
 get a JavaScript project, and `mta.yaml` only has the services you chose.
 
 - ESLint and Prettier, configured through [`@cbs-consulting/tools`](https://www.npmjs.com/package/@cbs-consulting/tools)
@@ -108,19 +108,13 @@ my-cap-project/
 ├── app/  db/  srv/                # from cds init, plus a sample service
 ├── test/                          # sample test
 ├── mta-ext/{dev,test,prod}.mtaext
-├── scripts/setup-azure-devops/    # if Azure DevOps is used
+├── scripts/                       # personal HDI container script
+│   └── setup-azure-devops/        # if Azure DevOps is used
 ├── .gitattributes  .gitignore  .npmrc
 ├── .gitconfig.aliases             # if Azure DevOps is used
 ├── azure-pipelines.yaml           # if Azure DevOps is used
-├── eslint.config.mjs  prettier.config.mjs
+├── eslint.config.mjs  prettier.config.mjs  vitest.config.mjs
 ├── mta.yaml  package.json  tsconfig.json  tsconfig.cdsbuild.json
-├── vitest.config.mjs
-├── scripts/                       # personal HDI container script
-│   └── setup-azure-devops/        # if Azure DevOps is used
-├── .gitconfig.aliases  .gitattributes  .gitignore  .npmrc
-├── azure-pipelines.yaml           # if Azure DevOps is used
-├── eslint.config.mjs  prettier.config.mjs
-├── mta.yaml  package.json  tsconfig.json  vitest.config.ts
 ```
 
 The generated project gets these npm scripts, except those for a feature you

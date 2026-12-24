@@ -1,9 +1,6 @@
 {
   "name": <%- JSON.stringify(`${customerName} - ${projectName}`) %>,
   "image": <%- JSON.stringify(baseImage) %>,
-@@THEIRS
-  "name": "<%= customerName %> - <%= projectName %>",
-  "image": "<%= baseImage %>",
   // The id is different for each folder, so two clones can be open at the same time
   "runArgs": [
     "--name=<%= customerNameNormalized %>.<%= projectNameNormalized %>.${devcontainerId}"
