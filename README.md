@@ -23,7 +23,7 @@ pipelines. Each part is its own sub-generator, so you can use them together or
 one at a time.
 
 Needs Node.js 22.22.1 or newer. The CAP generator also needs
-[`@sap/cds-dk`](https://www.npmjs.com/package/@sap/cds-dk) installed globally.
+[`@sap/cds-dk`](https://www.npmjs.com/package/@sap/cds-dk) version 10 installed globally.
 Everything else, such as `@cbs-consulting/tools`, ESLint, Prettier and Vitest,
 is installed into the generated project as devDependencies, so it does not
 have to be installed globally.
@@ -84,12 +84,13 @@ get a JavaScript project, and `mta.yaml` only has the services you chose.
 - ESLint and Prettier, configured through [`@cbs-consulting/tools`](https://www.npmjs.com/package/@cbs-consulting/tools)
 - pre-commit hooks (`simple-git-hooks` + `lint-staged`) that lint, format and test
 - `mta.yaml` with extensions for dev, test and prod in `mta-ext/`, with the MTA feature
-- git aliases for ticket-based branches and pull requests (`.gitconfig.aliases`)
 - the [dev container](#devcontainer), always, with [private npm feeds](#devcontainer) if you need them
 - the [Azure DevOps setup](#azure-devops) and an `azure-pipelines.yaml`, if you
   use Azure DevOps. Without a shared pipeline repository, the pipeline lints,
   tests and builds the MTA archive on its own and publishes it as the `mta`
   artifact. With one, it uses that repository's `cap-pipeline.yml` template.
+- git aliases for ticket-based branches and Azure DevOps pull requests
+  (`.gitconfig.aliases`), if you use Azure DevOps
 
 Two features depend on others: `test` adds `sqlite`, and `http` is left out
 without the sample content, because it needs a service. The generator says so
@@ -107,10 +108,12 @@ my-cap-project/
 ├── app/  db/  srv/                # from cds init
 ├── mta-ext/{dev,test,prod}.mtaext
 ├── scripts/setup-azure-devops/    # if Azure DevOps is used
-├── .gitconfig.aliases  .gitattributes  .gitignore  .npmrc
+├── .gitattributes  .gitignore  .npmrc
+├── .gitconfig.aliases             # if Azure DevOps is used
 ├── azure-pipelines.yaml           # if Azure DevOps is used
 ├── eslint.config.mjs  prettier.config.mjs
-├── mta.yaml  package.json  tsconfig.json  vitest.config.mjs
+├── mta.yaml  package.json  tsconfig.json  tsconfig.cdsbuild.json
+├── vitest.config.mjs
 ```
 
 The generated project gets these npm scripts, except those for a feature you
@@ -127,8 +130,15 @@ left out (the HDI container scripts need HANA, `deploy-dev` needs MTA):
 | `npm run deploy-dev`                                 | Build and blue-green deploy to the dev space               |
 | `npm run create-ownHDI` / `deploy-ownHDI` / `ownHDI` | Create, deploy to and watch against your own HDI container |
 | `npm run coverage-report`                            | Serve the HTML coverage report                             |
-| `npm run git-config`                                 | Install the git aliases locally                            |
-| `npm run check-deps` / `upgrade-deps`                | Check or upgrade dependencies                              |
+| `npm run git-config`                                 | Install the git aliases locally, with Azure DevOps only    |
+| `npm run check-deps` / `upgrade-deps`                | Check or upgrade dependencies, where peers allow it        |
+
+`mta.yaml` turns HDI auto-undeploy off, and only `dev.mtaext` and `test.mtaext`
+turn it on. In production, a table that you remove from the model stays in the
+database with its data. To drop it there, list its file in `db/undeploy.json`.
+
+`npm run create-ownHDI` creates a container named after your Cloud Foundry user,
+such as `my-cap-project-db-jane-doe`, and refuses the name of the shared one.
 
 <a id="ui5"></a>
 

@@ -29,6 +29,7 @@ This guide explains how to develop and test the cbs Best Practice Generator.
 │   │   │   ├── _.npmrc
 │   │   │   ├── eslint.config.mjs
 │   │   │   ├── prettier.config.mjs
+│   │   │   ├── tsconfig.cdsbuild.json    # used by `cds build`
 │   │   │   ├── vitest.config.mjs
 │   │   │   ├── mta.yaml
 │   │   │   ├── azure-pipelines.yaml
@@ -78,6 +79,7 @@ This guide explains how to develop and test the cbs Best Practice Generator.
 ├── utils/
 │   ├── answers.js                        # --answers: answer prompts from JSON instead of asking
 │   ├── azureDevOps.js                    # Shared Azure DevOps prompts and repo URL parsing
+│   ├── cdsDk.js                          # Checks the installed @sap/cds-dk version
 │   ├── jsonFile.js                       # JSON/JSONC merge utilities
 │   ├── naming.js                         # Project/customer name normalization
 │   ├── presets.js                        # Organisation presets (--preset / BTP_GENERATOR_PRESET)
@@ -232,6 +234,11 @@ Add npm packages to the generator's `dependencies.json`:
   ]
 }
 ```
+
+Always give a version, at least the major: without one, the next major release
+goes straight into new projects. Dependabot does not read these files, so raise
+the versions by hand. The CAP generator also checks the global `@sap/cds-dk`
+against `CDS_DK_MAJOR` in `utils/cdsDk.js`; raise it together with `@sap/cds`.
 
 ### 4. Update generator logic
 

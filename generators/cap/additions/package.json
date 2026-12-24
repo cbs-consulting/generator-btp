@@ -5,7 +5,7 @@
     "hybrid": "cds watch --profile hybrid",
     "ownHDI": "CDS_PLUGIN_UI5_LAZY_LOADING=true cds-tsx watch --profile ownHDI",
     "test": "vitest run --coverage",
-    "coverage-report": "npx serve coverage/lcov-report",
+    "coverage-report": "npx serve coverage",
     "format": "prettier --write \"**/*.(ts|js|json|yml|yaml|xml)\"",
     "lint": "eslint .",
     "lint-fix": "eslint . --fix",
@@ -15,15 +15,19 @@
     "create-ownHDI": "scripts/create-own-hdi-container.sh",
     "deploy-ownHDI": "cds bind --exec --profile ownHDI cds deploy --to hana -- --auto-undeploy",
     "git-config": "git config --local include.path ../.gitconfig.aliases",
-    "check-deps": "ncu",
-    "upgrade-deps": "ncu -u"
+    "check-deps": "ncu --peer",
+    "upgrade-deps": "ncu -u --peer",
+    "prepare": "simple-git-hooks || exit 0"
   },
   "simple-git-hooks": {
     "pre-commit": "npx lint-staged && npm test"
   },
   "lint-staged": {
-    "*.{ts,js,json,yml,yaml,xml}": "npm run format",
-    "*.{ts,js}": "npm run lint-fix"
+    "*.{ts,js}": [
+      "eslint --fix --no-warn-ignored",
+      "prettier --write"
+    ],
+    "*.{json,yml,yaml,xml}": "prettier --write"
   },
   "cds": {
     "features": {

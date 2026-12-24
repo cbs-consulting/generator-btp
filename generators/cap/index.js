@@ -13,6 +13,7 @@ import {
   sortPackageJson,
 } from "../../utils/jsonFile.js";
 import { spawnSyncOrThrow } from "../../utils/spawn.js";
+import { checkCdsDkVersion } from "../../utils/cdsDk.js";
 import { normalizeName, validateName } from "../../utils/naming.js";
 import { presetFor, registerPresetOption } from "../../utils/presets.js";
 import {
@@ -215,6 +216,8 @@ export default class extends Generator {
       `Technical name for the package, MTA and services: ${chalk.bold(answers.projectNameNormalized)}`,
     );
 
+    checkCdsDkVersion(this);
+
     this.log(chalk.bold("\n🚀 Initializing CAP project..."));
     await this._flushLog();
     this._initCapProject(answers);
@@ -313,8 +316,10 @@ export default class extends Generator {
 
     // 1) Copy CAP-specific templates
     copyTemplateTree(this, join(__dirname, "templates"), this.answers, {
+      // The git aliases create Azure DevOps pull requests with the Azure CLI.
       skip: (fileName) =>
-        (fileName === "azure-pipelines.yaml" && !this.answers.useAzureDevOps) ||
+        (["azure-pipelines.yaml", "_.gitconfig.aliases"].includes(fileName) &&
+          !this.answers.useAzureDevOps) ||
         skipTemplate(fileName, features),
       rename: (targetPath) =>
         features.typescript ? targetPath : targetPath.replace(/\.ts$/, ".js"),
@@ -344,6 +349,9 @@ export default class extends Generator {
     const addPkg = readJsonC(srcPkgPath, {});
     const mergedPkg = mergewith({}, destPkg, addPkg, mergeArray);
     mergedPkg.name = this.answers.projectNameNormalized;
+    if (!this.answers.useAzureDevOps) {
+      delete mergedPkg.scripts["git-config"];
+    }
     adaptPackageJson(mergedPkg, features);
     if (this._outerRepository) {
       // A git repository has one set of hooks. simple-git-hooks would replace

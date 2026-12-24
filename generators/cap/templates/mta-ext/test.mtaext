@@ -11,3 +11,6 @@ parameters:
     maxOldSpaceSize: 720
     instanceMinCount: 1
     instanceMaxCount: 2
+<% if (features.hana) { -%>
+    autoUndeploy: true
+<% } -%>

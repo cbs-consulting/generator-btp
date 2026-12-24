@@ -102,7 +102,7 @@ modules:
     type: hdb
     path: gen/db
     properties:
-      HDI_DEPLOY_OPTIONS: '{"auto_undeploy":true, "use_hdb": true, "exit" : true}'
+      HDI_DEPLOY_OPTIONS: '{"auto_undeploy":${autoUndeploy}, "use_hdb": true, "exit" : true}'
     requires:
       - name: <%= projectNameNormalized %>-db-service
         properties:
@@ -275,4 +275,8 @@ parameters:
   enable-parallel-deployments: true
 <% if (features.hana) { -%>
   schema: null
+  # true drops tables, with their data, that were removed from the model. Only
+  # dev.mtaext and test.mtaext turn it on. To drop a table in production, list
+  # its file in db/undeploy.json.
+  autoUndeploy: false
 <% } -%>
