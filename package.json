@@ -51,7 +51,7 @@
     "@eslint/js": "10.0.1",
     "@inquirer/core": "14.0.1",
     "@sap/cds-dk": "10.2.1",
-    "@yeoman/adapter": "5.2.0",
+    "@yeoman/adapter": "6.0.1",
     "eslint": "10.17.0",
     "globals": "17.15.0",
     "jmespath": "0.16.0",
