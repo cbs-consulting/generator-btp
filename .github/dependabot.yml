@@ -4,8 +4,8 @@ updates:
     directory: /
     schedule:
       interval: weekly
-    # Minor and patch updates merge on their own, so wait a week after a release in case
-    # it is broken or compromised. Security updates do not wait.
+    # Wait a week after a release in case it is broken or compromised. Security updates do
+    # not wait.
     cooldown:
       default-days: 7
     groups:
@@ -16,8 +16,8 @@ updates:
     directory: /
     schedule:
       interval: weekly
-    # Minor and patch updates merge on their own, so wait a week after a release in case
-    # it is broken or compromised. Security updates do not wait.
+    # Wait a week after a release in case it is broken or compromised. Security updates do
+    # not wait.
     cooldown:
       default-days: 7
     groups:
@@ -28,8 +28,8 @@ updates:
     directory: /
     schedule:
       interval: weekly
-    # Minor and patch updates merge on their own, so wait a week after a release in case
-    # it is broken or compromised. Security updates do not wait.
+    # Wait a week after a release in case it is broken or compromised. Security updates do
+    # not wait.
     cooldown:
       default-days: 7
     groups:
