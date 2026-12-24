@@ -1,4 +1,5 @@
 import chalk from "chalk";
+import fs from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import Generator from "yeoman-generator";
@@ -8,6 +9,7 @@ import {
   applyBestPracticeDefaults,
   azureRepoUrlPrompt,
   detailedAzureDevOpsPrompts,
+  findPipelineYaml,
   parseAzureRepoUrl,
   useBestPracticesPrompt,
 } from "../../utils/azureDevOps.js";
@@ -53,14 +55,17 @@ export default class extends Generator {
       Object.assign(answers, parsedRepo);
     }
 
+    // Register the pipeline file that the project already has
+    const pipelineYaml = findPipelineYaml(this.destinationPath());
+
     // If not using best practices, ask for detailed configuration
     if (!answers.useBestPractices) {
       const detailedAzureAnswers = await this.prompt(
-        detailedAzureDevOpsPrompts(answers.projectNameNormalized),
+        detailedAzureDevOpsPrompts(answers.projectNameNormalized, pipelineYaml),
       );
       Object.assign(answers, detailedAzureAnswers);
     } else {
-      applyBestPracticeDefaults(answers);
+      applyBestPracticeDefaults(answers, pipelineYaml);
 
       this.log(
         chalk.green(
@@ -81,6 +86,13 @@ export default class extends Generator {
 
   end() {
     this.log(chalk.bold.green("\n✅ Azure DevOps setup files created."));
+    if (!fs.existsSync(this.destinationPath(this.answers.pipelineYamlPath))) {
+      this.log(
+        chalk.yellow(
+          `⚠  ${this.answers.pipelineYamlPath} does not exist yet. Add your pipeline file before you run the setup script, which stops without it.`,
+        ),
+      );
+    }
     this.log("Next steps:");
     this.log(
       "1) Review/edit scripts/setup-azure-devops/azure-devops.env if needed.",

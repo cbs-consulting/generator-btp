@@ -186,7 +186,8 @@ when it is created.
 Writes `scripts/setup-azure-devops/` with a `setup.sh` that uses the Azure CLI
 to create the `main` and `development` branches, set their review and merge
 policies and build validation, and create the pipeline from
-`azure-pipelines.yaml`. The settings are in `azure-devops.env`; answer no to
+`azure-pipelines.yaml` (or `azure-pipelines.yml`, if your project has that one).
+The settings are in `azure-devops.env`; answer no to
 "Use recommended best practices" to choose them yourself.
 
 ```sh

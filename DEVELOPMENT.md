@@ -72,7 +72,9 @@ This guide explains how to develop and test the cbs Best Practice Generator.
 │       │           ├── azure-devops.env
 │       │           └── README.md
 │       └── __tests__/
-│           └── index.test.js
+│           ├── index.test.js
+│           ├── setup.test.js             # Runs the generated setup.sh
+│           └── fake-az.mjs               # Stand-in for the Azure CLI
 ├── skills/generator-btp/              # Agent skill (SKILL.md + answer key reference)
 ├── plugin.json                           # Agent plugin manifest (Agent Plugins 1.0)
 ├── .claude-plugin/plugin.json            # Claude Code plugin manifest

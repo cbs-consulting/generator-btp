@@ -76,6 +76,23 @@ release notes.
 - Two clones of a project can have their dev containers open at the same time.
   The default base image is pinned to Debian 13, and the MCP servers to a
   release line.
+- The Azure DevOps `setup.sh` creates the build validation and merge policies
+  again. It stopped before them without an error, because the Azure CLI refused
+  one of its queries.
+- The Azure DevOps setup registers `azure-pipelines.yaml`, the file that the CAP
+  generator writes, instead of `azure-pipelines.yml`. The standalone setup keeps
+  `azure-pipelines.yml` in a project that has only that file. `setup.sh` stops
+  when the pipeline file does not exist or an existing pipeline uses another
+  one, because the build validation would block every pull request.
+- The Azure DevOps repository URL can be the clone URL
+  (`https://ORG@dev.azure.com/...`), a `visualstudio.com` URL or the short URL
+  of a project's default repository. Encoded names such as `My%20Project` are
+  decoded.
+- `setup.sh` shows why a policy could not be created and stops, instead of
+  reporting that it "may already exist". It names the actual default branch and
+  creates the initial commit on the configured main branch.
+- `setup.sh` reads `azure-devops.env` as text. Before, commands in a value, such
+  as `$(...)` in a pipeline name, were run.
 
 ## 1.6.0 - 2026-11-26
 

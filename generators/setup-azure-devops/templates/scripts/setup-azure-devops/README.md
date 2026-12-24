@@ -35,7 +35,7 @@ The `setup.sh` script configures the following in your Azure DevOps repository:
 ### Pipeline
 
 - **Creates** an Azure Pipeline named after your project (configurable)
-- **Uses** a YAML file from your repository (default: `azure-pipelines.yml`, configurable)
+- **Uses** a YAML file from your repository (default: `azure-pipelines.yaml`, configurable). The script stops if your local copy of the repository does not have this file, because the build validation would then block every pull request
 - **Connects** to the `main` and `development` branch
 - **Skips** the first automatic run
 
@@ -104,9 +104,13 @@ After the script completes successfully:
    - Both `main` and `development` branches have policy icons
 4. Navigate to **Pipelines** to see your new pipeline
 
+### Running the Script Again
+
+If the script stops with an error, fix the cause and run it again. It continues with what is missing and does not change policies that already exist. To change an existing policy, edit it in Azure DevOps, or delete it there and run the script again.
+
 ## Configuration Options
 
-All configuration is done through the `azure-devops.env` file:
+All configuration is done through the `azure-devops.env` file. The script reads the values as plain text, so `$VARIABLES` and commands in them are not expanded. All settings are required.
 
 ### Required Settings
 
@@ -149,7 +153,7 @@ All configuration is done through the `azure-devops.env` file:
 | Variable             | Description                        | Default                  |
 | -------------------- | ---------------------------------- | ------------------------ |
 | `PIPELINE_NAME`      | Name of the pipeline to create     | Generated project's name |
-| `PIPELINE_YAML_PATH` | Path to pipeline YAML file in repo | `azure-pipelines.yml`    |
+| `PIPELINE_YAML_PATH` | Path to pipeline YAML file in repo | `azure-pipelines.yaml`   |
 
 ## Additional Resources
 
